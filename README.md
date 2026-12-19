@@ -1,2 +1,130 @@
 # ai-blender-world
-Build ANY real-world 3D world in Blender (malls, lakes, HSR stations, campuses, OSM districts) + 8 physical weather presets + Three.js GLB walkthrough. Cross-model Agent Skill for Codex, Claude Code, Antigravity, DeepSeek &amp; Doubao.
+
+> **一句话，让任意 AI 在 Blender 里为你建造全世界任何真实地点（商业综合体 / 湖泊公园 / 高铁站 / 大学校园 / 城市地标 / 全球任意 OSM 实景街区 + 物理天气光影 + 可选 Three.js 网页漫游）**
+>
+> A blueprint-first, cross-model parity **Agent Skill + Deterministic Python Toolkit** to build **ANY real-world place on Earth** in **Blender 4.0 – 5.3+**, compatible with **Codex, Claude Code, Antigravity, Cursor, DeepSeek Harness**, as well as **DeepSeek & Doubao web chat**.
+
+---
+
+## 为什么做这个 Skill？
+
+全网爆火的 AI + Blender 校园/高铁站/城市复刻视频看似“一句话直出”，但普通人实操时（尤其使用豆包、DeepSeek 等轻量或国产对话模型时）往往会遇到 4 大翻车现场：
+1. **比例失控与浮空穿模**：AI 边写代码边编坐标，站台比列车窄、树比大楼高、柱子悬在空中；
+2. **Blender 4.x / 5.x 接口报错**：AI 经常写出旧版 API（如 `sky_type='NISHITA'`、`BLENDER_EEVEE_NEXT`、`use_auto_smooth`、`Specular`），一运行就崩；
+3. **塑料白模感 + 虚空孤岛**：纯色无倒角方盒子、毫无天气氛围、地平线一片死灰；
+4. **导出 Three.js 全踩坑**：模型发黑、躺平翻转、尺寸暴走、材质花掉。
+
+**`ai-blender-world` 通过“跨模型能力平权引擎”缩小弱模型与顶级 Agent 的差距：**
+- **全球通用实景积木库 (`scripts/arch_kit.py` + `fetch_osm.py`)**：不局限于某一种建筑！内置商业综合体裙楼/玻璃摩天楼/户外 LED 大屏、湖泊岸线/亲水栈道/拱桥/中式亭台、大跨度高铁站/1.435m 铁轨/复兴号、校园校门/教学楼/400m 操场、发光汉字招牌、远山/城市天际线，并支持直接拉取免费 **OpenStreetMap 全球任意经纬度真实建筑与路网水系一键生成 3D**——不管是秦皇岛茂业天地、太原晋阳湖、长治东站，还是世界上任何一个城市的地标都能一句指令拆解构建。
+- **Blender 4.0–5.3+ 自适应安全层 (`scripts/compat_bpy.py`)**：自动抹平跨版本 API 差异，零幻觉报错。
+- **8 套物理天气光影 + 去塑料感材质工厂 (`pbr_kit.py` / `weather_kit.py`)**：一句话自动联动天空、太阳角度、体积雾、顶面积雪遮罩、雨后路面动态积水反光、室内暖光窗，并支持**时间轴第 1~4 帧一键切天气**。
+- **自动几何硬体检 + 视觉验收闭环 (`qa_audit.py`)**：即使纯文本模型看不见图，也能靠 `[PASS]/[FAIL]` 体检单精准排雷浮空/穿模/缩放错误，并用四视角白模拼图 + 同机位前后对比门禁保障效果。
+- **内置 Three.js 五步合规导出 (`export_glb.py` + `templates/threejs_viewer/`)**：一键导出正确坐标系、正确 PBR 材质的 `.glb` 和开箱即用的网页第一人称漫游 + 天气控制台。
+
+---
+
+## 7 大模块流程总览
+
+```text
+一句话需求（建筑原型 + 天气 + 细节要求）
+   │
+   ├─ 模块 1：实景调研 & 真实尺度施工蓝图 (blueprint.json + 可选免费 OSM 轮廓/高程拉取)
+   ├─ 模块 2：铺地面 / 远景山脉与天际线 + 摆白模体块 (自动出四视角俯视拼图核验比例)
+   ├─ 模块 3：调用现成建筑积木精修主角地标 (高铁站 / 校园 / 地标广场 / 自定义建筑)
+   ├─ 模块 4：实例化布置街景细节与植被 (路灯 / 树木 / 长椅 / 标识牌 / 列车与车辆)
+   ├─ 模块 5：去塑料感 PBR 材质 + 8 套物理天气光影 (支持单天气或时间轴多帧切天气)
+   ├─ 模块 6：自动化几何硬体检 (qa_audit.py) + 英雄机位渲染 + 四件事同机位返修闭环
+   └─ 模块 7（可选）：Blender → Three.js 五步合规 GLB 导出 + 网页 WASD 漫游/天气控制台
+```
+
+---
+
+## 支持的 8 套一键物理天气预设
+
+| 预设 ID | 视觉氛围 | 自动联动的材质与场景效果 |
+| :--- | :--- | :--- |
+| `clear_day` | 晴朗通透日景 | 物理晴空 + 明快日光 + 清澈阴影 |
+| `golden_hour` | 金色黄昏 / 晚霞 | 低角度暖橙夕阳 + 冷蓝阴影 + 建筑室内暖光初亮 |
+| `pink_dusk` | 粉色暮色 / 蓝调时刻 | 柔和紫粉晚霞 + 广场微反光 + 发光站牌/路灯亮起 |
+| `light_rain_dusk` | 细雨傍晚 | 路面动态水洼镜面反光 + 湿润深色质感 + 细雨丝 |
+| `rainy_night` | 霓虹雨夜 | 深蓝夜空 + 强镜面水洼倒影 + 建筑泛光与室内暖光 |
+| `snow_sunset` | 雪后夕阳 | 屋顶/地面自动法线积雪覆层 + 金色低阳冷暖撞色 |
+| `heavy_snow` | 鹅毛大雪 / 暴风雪 | 厚积雪 + 三层景深雪花粒子 + 低温体积雾 + 路灯光晕 |
+| `morning_mist` | 清晨薄雾 | 低海拔晨雾 + 柔和青金晨光 + 远山层次感 |
+
+---
+
+## 各平台快速接入指南
+
+### 1. Codex / Claude Code / Antigravity / Cursor / DeepSeek Harness（全自动模式）
+
+将本仓库克隆到你的 Agent Skills 目录即可自动识别：
+
+```bash
+# Antigravity / 通用 .agents 标准
+git clone https://github.com/gujiangxin7-lang/ai-blender-world.git ~/.agents/skills/ai-blender-world
+
+# Codex
+git clone https://github.com/gujiangxin7-lang/ai-blender-world.git ~/.codex/skills/ai-blender-world
+
+# Claude Code
+git clone https://github.com/gujiangxin7-lang/ai-blender-world.git ~/.claude/skills/ai-blender-world
+```
+
+装好后，**全世界任何地点**都可以直接一句话下达指令，例如：
+- **商业综合体**：> “用 `ai-blender-world` 帮我做秦皇岛茂业天地的 Blender 3D 建模，天气是霓虹雨夜，要有阶梯商业裙楼、大型户外发光 LED 屏、玻璃写字楼塔楼、发光招牌和雨后湿润广场倒影。”
+- **湖泊湿地公园**：> “用 `ai-blender-world` 帮我做太原晋阳湖的 Blender 3D 建模，天气是金色黄昏，要有开阔湖面、亲水木栈道、湖心岛、中式飞檐亭台、跨湖拱桥和远处西山轮廓。”
+- **高铁站枢纽**：> “用 `ai-blender-world` 帮我做长治东站高铁站的 Blender 3D 建模，天气是雪后夕阳，要有连绵起伏的三角折面屋顶、3台7线站台雨棚、复兴号列车、站前广场积雪和太行山轮廓，并顺手导出一份 Three.js 网页漫游版。”
+- **高校校园 / 全球任意街区**：> “用 `ai-blender-world` 拉取 XX 大学 / 某城市地标的真实地图轮廓，帮我建出完整 3D 场景并做成时间轴一键切换晴天/黄昏/雪景/雨夜。”
+
+### 2. 豆包 / DeepSeek 网页对话版（轻量复制模式）
+
+1. 先把本仓库下载到本地任意目录（例如 `D:\ai-blender-world`）；
+2. 打开仓库里的 **[CHAT_PROMPT.md](./CHAT_PROMPT.md)**，把里面的整段提示词复制发给豆包或 DeepSeek；
+3. 按 AI 引导一步步说出你的建筑原型、天气和细节，把生成的 `blueprint.json` 与短脚本放进 `templates/project_starter/` 副本目录，一行命令运行 Blender 即可出成品。
+
+---
+
+## 仓库目录结构
+
+```text
+ai-blender-world/
+├── SKILL.md                           # 核心总控技能文件（Agent Skills 标准入口）
+├── CHAT_PROMPT.md                     # 豆包 / DeepSeek 网页端专用精简提示词包
+├── README.md                          # 使用说明与接入指南
+├── LICENSE                            # MIT License
+├── references/                        # 按需加载的分模块专业指南（共 8 篇）
+│   ├── 01_research_and_blueprint.md   # 实景调研、OSM/卫星图校界、真实尺寸蓝图规范
+│   ├── 02_archetype_hsr_station.md    # 高铁站与铁路枢纽建筑参数与结构规范
+│   ├── 03_archetype_campus.md         # 高校/中小学校园规划与建筑模块规范
+│   ├── 04_archetype_landmark.md       # 城市地标、市民广场与远景山体/天际线规范
+│   ├── 05_materials_and_weather.md    # 去塑料感 PBR 材质、8套物理天气与 AgX 调色
+│   ├── 06_qa_jury_and_debug.md        # 四件事效果提示词、五维评审与同机位返修协议
+│   ├── 07_bpy_4x_5x_guardrails.md     # Blender 4.0–5.3+ Python API 避坑指南
+│   ├── 08_threejs_glb_export.md       # Blender→Three.js 五步合规导出与 Web 漫游规范
+│   └── 09_universal_composer.md       # 【全球通用拆解指南】商业综合体/湖泊公园/全球任意 OSM 实景五件套拆解法
+├── scripts/                           # 确定性 Python 积木与质检引擎（已在 Blender 5.3.1 实测）
+│   ├── compat_bpy.py                  # Blender 4.0–5.3+ 跨版本兼容封装层
+│   ├── arch_kit.py                    # 高层参数化建筑积木库（屋顶/幕墙/铁轨/站台/复兴号/教学楼/操场/远山等）
+│   ├── pbr_kit.py                     # 18+ 去塑料感建筑 PBR 材质工厂（含积雪遮罩、雨天湿面反光接口）
+│   ├── weather_kit.py                 # 8 套物理天气光影 + 时间轴多帧切天气引擎
+│   ├── fetch_osm.py                   # 可选：免费拉取 OpenStreetMap 轮廓/路网 + 2D 校界图
+│   ├── qa_audit.py                    # 自动几何硬体检 + 四视角白模拼图 + 英雄机位渲染器
+│   └── export_glb.py                  # 一键 Three.js 五步规范清洗与 GLB 导出
+└── templates/
+    ├── blueprint.schema.json          # 标准场景蓝图 JSON Schema
+    ├── project_starter/               # 7 阶段模块化工程脚手架（_01_site.py ~ _07_export_glb.py + build_all.py）
+    └── threejs_viewer/                # 开箱即用的 Three.js 第一人称/轨道漫游 + 天气控制台模板
+```
+
+---
+
+## 环境要求
+
+- **Blender 4.0 – 5.3+**（推荐 Blender 4.2 LTS 或 5.2/5.3+；已在 Windows Blender 5.3.1 完整实测通过）
+- **Python**：使用 Blender 内置 Python 运行全部建模与渲染脚本，无需额外安装第三方依赖（`fetch_osm.py` 与拼图合成若装有 `Pillow` 体验更佳，无 `Pillow` 也可自动降级运行）
+- **可选模块 7（Three.js 预览）**：任意现代浏览器 + 本地静态服务器（如 `python -m http.server 8080`）
+
+## License
+
+MIT License — 欢迎自由使用、二次改造与分享你的 AI 3D 建筑作品！

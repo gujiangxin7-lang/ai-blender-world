@@ -1,0 +1,124 @@
+---
+name: ai-blender-world
+description: >-
+  Build ANY real-world 3D architectural or landscape world on Earth in Blender — shopping malls
+  and commercial complexes (e.g. 秦皇岛茂业天地), scenic lakes and waterfront parks (e.g. 太原晋阳湖),
+  high-speed rail stations (e.g. 长治东站), university campuses, civic plazas, historic streets,
+  or any real OpenStreetMap neighborhood — with 8 physical weather/lighting presets, automated
+  geometry & visual QA, and optional Three.js GLB walkable web export. Engineered for cross-model
+  parity so frontier agents (Codex, Claude Code, Antigravity) and lighter/domestic models
+  (DeepSeek, Doubao) all follow the same 7-module blueprint-first pipeline using tested Python
+  builders. Use whenever the user asks to model or recreate ANY real-world place, building, mall,
+  lake, park, station, campus, or city scene in Blender, or export to Three.js GLB.
+---
+
+# ai-blender-world — Real-World 3D Architectural & Landscape Modeling Skill
+
+**Core Promise:** Any user, on any model (Codex, Claude Code, Antigravity, DeepSeek, Doubao), gives one natural-language request (e.g., *"建一座高铁站/大学校园/城市地标，指定天气和具体特征"*) and moves step-by-step through a **7-module pipeline** to produce a grounded `.blend` world, multi-weather renders, and an optional walkable Three.js `.glb` web scene.
+
+> **Why this skill closes the gap between weaker models and frontier models:**
+> Weaker models fail at 3D modeling mostly because they (1) guess coordinates without a metric plan, (2) hallucinate deprecated Blender `bpy` APIs, (3) write one giant fragile script, and (4) never verify geometry or renders. This skill eliminates all four failures by enforcing a **Metric Blueprint first**, offloading fragile geometry/materials/weather to **tested Python builders in `scripts/`**, splitting work into **short modular files**, and gating completion behind **automated geometry audit + visual before/after QA**.
+
+---
+
+## Execution Mode Detection (Choose Immediately)
+
+Detect your runtime environment before starting:
+
+| Mode | Runtime | How You Execute |
+| :--- | :--- | :--- |
+| **Mode A: Agentic Local** | Codex, Claude Code, Antigravity, Cursor, DeepSeek Harness (has file + shell tools, and local Blender CLI or Blender MCP) | Copy `templates/project_starter/` into a new workspace folder, write `blueprint.json` + modular stage scripts importing `scripts/*.py`, execute Blender headlessly (`blender -b --python build_all.py`) or via Blender MCP, run `qa_audit.py`, inspect rendered PNGs, self-repair until all gates pass. |
+| **Mode B: Chat-Only / Copy-Paste** | Doubao Web/App, DeepSeek Web Chat, or any chat without local shell/Blender access | Follow the exact same 7 modules turn-by-turn. Never dump one 800-line raw script. Output: (1) `blueprint.json` first, 2. `01_site.py` (starter filename `_01_site.py`) ~ `_07_export_glb.py`: short modular stage scripts that import `scripts/*.py` from this repo (or obey `references/07_bpy_4x_5x_guardrails.md` if standalone), (3) exact one-line run command + ask user to paste back `qa_report.txt` and preview images for targeted fixes. For ultra-compact chat pasting, users can also start from [CHAT_PROMPT.md](./CHAT_PROMPT.md). |
+
+---
+
+## The 7-Module Pipeline (Strict Order — Never Skip Gates)
+
+Read only the reference files needed for the current module (progressive disclosure):
+
+### Module 1 — Real-World Research & Metric Blueprint (`blueprint.json`)
+- **Read:** [references/01_research_and_blueprint.md](./references/01_research_and_blueprint.md) + the matching archetype doc (or the Universal Decomposition Guide for ANY place on Earth):
+  - **ANY Place / Shopping Mall / Lake Park / Global OSM District** → [references/09_universal_composer.md](./references/09_universal_composer.md)
+  - HSR Station / Rail Hub → [references/02_archetype_hsr_station.md](./references/02_archetype_hsr_station.md)
+  - University / School Campus → [references/03_archetype_campus.md](./references/03_archetype_campus.md)
+  - Civic Landmark / Plaza / Historic Complex → [references/04_archetype_landmark.md](./references/04_archetype_landmark.md)
+- **Actions:**
+  1. Gather real-world facts (architecture motif, roof silhouette, floor count, dimensions, track/platform counts, plaza axis, signature signage text, surrounding mountains or urban fabric). If web search is unavailable, use physically realistic engineering standards from the archetype reference and explicitly mark estimated numbers as `inferred`.
+  2. *(Optional for campuses/districts)* Run `python scripts/fetch_osm.py --lat <LAT> --lon <LON> --radius <M> --out ./site_data` to pull real OpenStreetMap building/road footprints + a 2D verification overlay (`site_check_v1.png`).
+  3. Lock a single **Metric Coordinate Origin `(0, 0, 0)`** (e.g., center of the main station facade / main campus plaza, `Z = 0` = main plaza ground) and write `blueprint.json` validating against [templates/blueprint.schema.json](./templates/blueprint.schema.json).
+- **Gate 1:** Every hero structure, road, platform/track, signage text, weather preset, and camera has explicit **real meter dimensions**. Zero vague adjectives without numbers.
+
+### Module 2 — Site Ground, Horizon Backdrop & White-Box Massing (`01_site.py`, `02_massing.py`)
+- **Actions:**
+  1. `01_site.py`: Build ground terrain/plaza paving, approach roads/viaducts, water reflection pools (if any), and a **360° horizon backdrop** (distant layered mountain ridge or low-poly urban skyline blocks — **never leave an empty void horizon**).
+  2. `02_massing.py`: Place clean white-box massing blocks for all structures strictly from `blueprint.json` coordinates.
+  3. Render a **4-viewpoint massing contact sheet** (`NE / NW / SE / SW` aerial views via `qa_audit.render_four_view_massing()`).
+- **Gate 2:** Proportions, building heights, road widths, and spatial hierarchy are confirmed before adding architectural detail.
+
+### Module 3 — Hero Architecture Assembly (`03_hero_arch.py`)
+- **Rule:** **Prefer calling tested parametric builders in `scripts/arch_kit.py`** over raw low-level `bpy.ops` loops. Only add custom `bmesh` extensions for unique landmark motifs (e.g., folded triangular mountain roof ridges, double-curved terminal shells, Chinese archways, iconic towers).
+- **Available High-Level Builders (`scripts/arch_kit.py`):**
+  - **Commercial & Urban:** `build_commercial_podium(...)` (mall + atrium + canopy + LED + towers), `build_glass_tower(...)`, `build_led_billboard(...)`, `build_modular_building(...)`
+  - **Lakes, Parks & Historic:** `build_scenic_lake(...)` (organic shore + boardwalk + island), `build_arch_bridge(...)`, `build_chinese_pavilion(...)`, `build_campus_gate(...)`, `build_athletic_track_field(...)`
+  - **Stations & Landmarks:** `build_station_hall_block(...)`, `build_folded_ridge_roof(...)`, `build_curved_canopy_roof(...)`, `build_curtain_wall(...)`, `build_hsr_tracks_and_platforms(...)`, `build_cr400_train(...)`
+  - **Universal Global Context:** `build_from_osm_json(...)` (1:1 real OpenStreetMap roads/waters/buildings for ANY lat/lon on Earth!), `build_signage_letters(...)` (extruded CJK/Latin glowing text), `build_horizon_mountains(...)`, `build_urban_skyline_ring(...)`
+- **Gate 3:** Hero silhouette is unmistakably recognizable even in untextured clay view. No box-only placeholders survive for hero landmarks.
+
+### Module 4 — Street Furniture, Life Details & Instanced Foliage (`04_props_foliage.py`)
+- **Actions:**
+  1. Populate foreground/midground realism cues: streetlamps (with emissive heads + night lights), benches, bollards, wayfinding boards, plaza flags/planters, vehicles/buses, walkways.
+  2. Use **shared mesh instancing (`compat_bpy.instance_mesh`)** for all trees, shrubs, lamps, seats, and repeated pillars so 5,000+ props stay fast and low-memory.
+- **Gate 4:** Human-scale reference cues (1.7m–1.8m eye-level scale, 3m–8m lamps, realistic tree canopy heights) anchor visual scale.
+
+### Module 5 — Anti-Plastic PBR Materials & Physical Weather/Lighting (`05_weather_light.py`)
+- **Read:** [references/05_materials_and_weather.md](./references/05_materials_and_weather.md)
+- **Actions:**
+  1. Assign materials via `scripts/pbr_kit.py` (18+ calibrated architectural materials: concrete, stone cladding, brushed aluminum, Low-E glass, dark asphalt, plaza pavers, steel rail, warm interior glowing windows, emissive station signage). Never use pure `#FFFFFF` or flat untextured colors; keep micro-roughness variation and subtle edge bevels.
+  2. Apply the user's requested weather/time-of-day via `scripts/weather_kit.py` (`clear_day`, `golden_hour`, `pink_dusk`, `light_rain_dusk`, `rainy_night`, `snow_sunset`, `heavy_snow`, `morning_mist`).
+  3. Automatically couple weather to materials:
+     - **Snow presets:** top-facing normal Z-mask snow accumulation on roofs/ground + cold shadows + warm golden rim / warm glowing interiors + multi-depth snowflakes (when snowing).
+     - **Rain presets:** dynamic puddle/wet-pavement roughness mask + crisp reflections + subtle rain streaks + warm night glow.
+  4. Configure **AgX** color management + subtle Compositor glare.
+  5. *(Optional Multi-Weather Timeline)* Bind Frames 1–4 to 4 presets (`golden_hour`, `clear_day`, `snow_sunset`, `rainy_night`) so users can scrub the Blender timeline to switch weather instantly.
+- **Gate 5:** Clear warm/cool contrast, readable hero silhouette, zero plastic sheen, realistic sky-to-horizon transition.
+
+### Module 6 — Automated Geometry Audit, Multi-Angle Renders & Visual QA Loop (`06_cameras_qa.py`)
+- **Read:** [references/06_qa_jury_and_debug.md](./references/06_qa_jury_and_debug.md)
+- **Actions:**
+  1. Create a **named camera rig** (`Cam_01_AerialHero`, `Cam_02_FrontAxis`, `Cam_03_EyeLevel`, `Cam_04_DetailClose`, `Cam_05_BackOrPlatform`).
+  2. Run `scripts/qa_audit.py`:
+     - **Hard Geometry Audit** (works even for text-only models!): flags floating objects (`min_z > tolerance`), ground clipping, unapplied non-uniform scale, missing materials, inverted normals, poly-budget overflow, and invalid camera framing → prints `qa_report.txt` with explicit `[PASS]` / `[FAIL]` lines.
+     - **Visual Contact Sheet & Hero Renders**: renders `qa_4view.png` + hero camera shots.
+  3. **5-Juror Review & Root-Cause Fix Loop (up to 3 rounds):**
+     Score 1–10 on `(1) Metric Scale Fidelity`, `(2) Landmark Recognizability`, `(3) Horizon & Spatial Depth`, `(4) Material & Weather Realism`, `(5) Engineering & Poly Hygiene`.
+     - Any `[FAIL]` in `qa_report.txt` or any juror `< 8` triggers a targeted fix using the **4-Part Effect Repair Contract**:
+       1. **Target & Reference** (exact desired look)
+       2. **Defect List** (specific location + symptom, e.g., *"far mountain silhouette is washed out; canopy pillar #4 clips train roof"*)
+       3. **Hard Bans** (*"NEVER hide defects with thick fog/blur; NEVER replace broken geometry with flat boxes"*)
+       4. **Verification** (*"Re-render from the EXACT same camera and inspect before vs. after"*)
+- **Gate 6:** Zero `[FAIL]` lines in `qa_report.txt`, all 5 jurors ≥ 8, saved clean `.blend` + final PNGs.
+
+### Module 7 *(Optional)* — Three.js Clean GLB Export & Walkable Web Viewer (`07_export_glb.py`)
+- **Read:** [references/08_threejs_glb_export.md](./references/08_threejs_glb_export.md)
+- **When triggered:** User asks for a web preview, Three.js scene, `.glb` export, or interactive first-person walkthrough.
+- **Actions:**
+  1. Run `scripts/export_glb.py`, enforcing the **5 Blender → Three.js Golden Rules**:
+     - Metric units (`1.0 m`) + Apply Rotation & Scale (`Ctrl+A`) on all meshes
+     - Convert/bake non-standard shader graphs into pure Principled BSDF PBR inputs
+     - Strip stray lights, cameras, empties, and hidden helper objects from export collection
+     - Export `.glb` with `-Z Forward, +Y Up` (`export_yup=True`)
+     - Disable exporting lights & cameras (lighting, HDR environment, weather console, and WASD/Orbit controls live in Three.js)
+  2. Copy [templates/threejs_viewer/index.html](./templates/threejs_viewer/index.html) alongside the exported `scene.glb`, providing instant `GLTFLoader` + PMREM lighting + `MeshStandardMaterial` + WASD/Orbit navigation + interactive Weather/Sky/Light console + cinematic tour button.
+
+---
+
+## Global Guardrails (Always Enforce)
+
+1. **Blender 4.0–5.x Compatibility:** Never hardcode deprecated Blender 3.x APIs. Always go through `scripts/compat_bpy.py` or check [references/07_bpy_4x_5x_guardrails.md](./references/07_bpy_4x_5x_guardrails.md).
+2. **Anti-Slop Ban List:**
+   - NEVER ship plain untextured boxes without bevels/frames for hero buildings.
+   - NEVER hide bad geometry or horizon gaps with fake heavy fog/blur.
+   - NEVER leave an empty grey void around the site (always add terrain + far backdrop).
+   - NEVER write one monolithic 800-line script when modular stage files (`01`–`07`) keep edits safe and isolated.
+   - NEVER report "done" without running `qa_audit.py` (in Mode A) or providing the exact run + audit verification commands (in Mode B).
+3. **Performance & Memory Discipline:** Instance repeated objects (`trees`, `lamps`, `seats`, `sleepers`, `catenary masts`). Target `< 500k` triangles for Three.js web export and `< 2M` triangles for fast local Cycles/EEVEE rendering unless user explicitly requests ultra-high detail.
