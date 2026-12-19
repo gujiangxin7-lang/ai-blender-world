@@ -7,6 +7,7 @@
     "archetype",
     "origin_note",
     "site",
+    "discovered_surroundings",
     "hero_structures",
     "weather",
     "cameras"
@@ -63,6 +64,20 @@
           "signage_text": { "type": "string" },
           "signage_color": { "type": "string", "enum": ["red", "white"] }
         }
+      }
+    },
+    "discovered_surroundings": {
+      "type": "object",
+      "description": "Search-driven surrounding facilities discovered via `scripts/discover_context.py` + multi-platform web search (Douyin/Xiaohongshu/Bilibili/Baidu/Google/Maps). Principle: '搜出来旁边有什么，就建什么' — never hardcode unrelated templates, and never omit major real features discovered around the target place!",
+      "properties": {
+        "discovery_sources": { "type": "array", "items": { "type": "string" } },
+        "waterways": { "type": "array", "items": { "type": "string" } },
+        "parks_plazas": { "type": "array", "items": { "type": "string" } },
+        "bridges_viaducts": { "type": "array", "items": { "type": "string" } },
+        "roads": { "type": "array", "items": { "type": "string" } },
+        "railways": { "type": "array", "items": { "type": "string" } },
+        "nearby_landmarks": { "type": "array", "items": { "type": "string" } },
+        "other_local_features": { "type": "array", "items": { "type": "string" } }
       }
     },
     "special_systems": { "type": "object" },
