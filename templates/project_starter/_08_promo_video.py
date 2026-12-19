@@ -10,7 +10,7 @@ def build(bp: dict, ctx: dict, draft: bool = False) -> dict:
     out_mp4 = os.path.join(ctx["out_dir"], "promo_video.mp4")
     return promo_video.generate_promo_video(
         out_mp4=out_mp4,
-        duration_sec=float(pcfg.get("duration_sec", 10.0)),
+        duration_sec=float(pcfg.get("duration_sec", 15.0)),
         fps=int(pcfg.get("fps", 30)),
         ratio=ratio,
         wipe_style=pcfg.get("wipe_style", "diagonal"),
