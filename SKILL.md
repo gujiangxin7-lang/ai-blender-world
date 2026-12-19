@@ -4,17 +4,18 @@ description: >-
   Build ANY real-world 3D architectural or landscape world on Earth in Blender — shopping malls
   and commercial complexes (e.g. 秦皇岛茂业天地), scenic lakes and waterfront parks (e.g. 太原晋阳湖),
   high-speed rail stations (e.g. 长治东站), university campuses, civic plazas, historic streets,
-  or any real OpenStreetMap neighborhood — with 8 physical weather/lighting presets, automated
-  geometry & visual QA, and optional Three.js GLB walkable web export. Engineered for cross-model
-  parity so frontier agents (Codex, Claude Code, Antigravity) and lighter/domestic models
-  (DeepSeek, Doubao) all follow the same 7-module blueprint-first pipeline using tested Python
-  builders. Use whenever the user asks to model or recreate ANY real-world place, building, mall,
-  lake, park, station, campus, or city scene in Blender, or export to Three.js GLB.
+  or any real OpenStreetMap neighborhood — using automatic cross-platform reference research
+  (Douyin, Xiaohongshu, Bilibili, Baidu, Google, OSM), 8 physical weather/lighting presets,
+  automated geometry & visual QA, optional Three.js GLB walkable web export, and a one-click
+  3-Act Promo Video generator (wide white-clay build-up -> dolly push-in & color reveal ->
+  cinematic showcase tour). Engineered for cross-model parity across Codex, Claude Code,
+  Antigravity, DeepSeek, and Doubao. Use whenever the user asks to model ANY real-world place
+  in Blender, render weather/atmosphere stills, export Three.js GLB, or generate a 3D promo video.
 ---
 
 # ai-blender-world — Real-World 3D Architectural & Landscape Modeling Skill
 
-**Core Promise:** Any user, on any model (Codex, Claude Code, Antigravity, DeepSeek, Doubao), gives one natural-language request (e.g., *"建一座高铁站/大学校园/城市地标，指定天气和具体特征"*) and moves step-by-step through a **7-module pipeline** to produce a grounded `.blend` world, multi-weather renders, and an optional walkable Three.js `.glb` web scene.
+**Core Promise:** Any user, on any model (Codex, Claude Code, Antigravity, DeepSeek, Doubao), gives one natural-language request (e.g., *"建一座秦皇岛茂业天地 / 太原晋阳湖 / 长治东站，指定天气和具体特征"*) and moves step-by-step through an **8-module pipeline** to produce a grounded `.blend` world, multi-weather renders, an optional walkable Three.js `.glb` web scene, and an optional **one-click 3D Promo Showreel MP4** (white-clay build-up → push-in color reveal → cinematic tour).
 
 > **Why this skill closes the gap between weaker models and frontier models:**
 > Weaker models fail at 3D modeling mostly because they (1) guess coordinates without a metric plan, (2) hallucinate deprecated Blender `bpy` APIs, (3) write one giant fragile script, and (4) never verify geometry or renders. This skill eliminates all four failures by enforcing a **Metric Blueprint first**, offloading fragile geometry/materials/weather to **tested Python builders in `scripts/`**, splitting work into **short modular files**, and gating completion behind **automated geometry audit + visual before/after QA**.
@@ -32,18 +33,18 @@ Detect your runtime environment before starting:
 
 ---
 
-## The 7-Module Pipeline (Strict Order — Never Skip Gates)
+## The 8-Module Pipeline (Strict Order — Never Skip Gates)
 
 Read only the reference files needed for the current module (progressive disclosure):
 
-### Module 1 — Real-World Research & Metric Blueprint (`blueprint.json`)
+### Module 1 — Full-Platform Real-World Research & Metric Blueprint (`blueprint.json`)
 - **Read:** [references/01_research_and_blueprint.md](./references/01_research_and_blueprint.md) + the matching archetype doc (or the Universal Decomposition Guide for ANY place on Earth):
   - **ANY Place / Shopping Mall / Lake Park / Global OSM District** → [references/09_universal_composer.md](./references/09_universal_composer.md)
   - HSR Station / Rail Hub → [references/02_archetype_hsr_station.md](./references/02_archetype_hsr_station.md)
   - University / School Campus → [references/03_archetype_campus.md](./references/03_archetype_campus.md)
   - Civic Landmark / Plaza / Historic Complex → [references/04_archetype_landmark.md](./references/04_archetype_landmark.md)
 - **Actions:**
-  1. Gather real-world facts (architecture motif, roof silhouette, floor count, dimensions, track/platform counts, plaza axis, signature signage text, surrounding mountains or urban fabric). If web search is unavailable, use physically realistic engineering standards from the archetype reference and explicitly mark estimated numbers as `inferred`.
+  1. **Full-Platform Multi-Source Search:** Automatically search **every reachable platform** — **抖音 (Douyin), 小红书 (Xiaohongshu), B站 (Bilibili), 百度/百度百科 (Baidu), Google / Wikipedia, Satellite Maps & 720° Panoramas** — to gather real dimensions, drone roof silhouettes, street-level facade colors, signage text, lighting mood, and surrounding mountains/skyline. Only fall back to engineering standards (marked `inferred`) for figures not published anywhere.
   2. *(Optional for campuses/districts)* Run `python scripts/fetch_osm.py --lat <LAT> --lon <LON> --radius <M> --out ./site_data` to pull real OpenStreetMap building/road footprints + a 2D verification overlay (`site_check_v1.png`).
   3. Lock a single **Metric Coordinate Origin `(0, 0, 0)`** (e.g., center of the main station facade / main campus plaza, `Z = 0` = main plaza ground) and write `blueprint.json` validating against [templates/blueprint.schema.json](./templates/blueprint.schema.json).
 - **Gate 1:** Every hero structure, road, platform/track, signage text, weather preset, and camera has explicit **real meter dimensions**. Zero vague adjectives without numbers.
@@ -109,6 +110,17 @@ Read only the reference files needed for the current module (progressive disclos
      - Export `.glb` with `-Z Forward, +Y Up` (`export_yup=True`)
      - Disable exporting lights & cameras (lighting, HDR environment, weather console, and WASD/Orbit controls live in Three.js)
   2. Copy [templates/threejs_viewer/index.html](./templates/threejs_viewer/index.html) alongside the exported `scene.glb`, providing instant `GLTFLoader` + PMREM lighting + `MeshStandardMaterial` + WASD/Orbit navigation + interactive Weather/Sky/Light console + cinematic tour button.
+
+### Module 8 *(Optional)* — One-Click Promo Showreel Video Mode (`_08_promo_video.py` / `scripts/promo_video.py`)
+- **Read:** [references/10_promo_video_mode.md](./references/10_promo_video_mode.md)
+- **When triggered:** After modeling completes, whenever the user says *"做一下这个宣传视频"* / *"生成白模变实景的宣传片"* / *"出一条发抖音或B站的展示视频"*.
+- **Actions:**
+  1. Run `blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_video.mp4` (add `--ratio 9:16` for Douyin/Xiaohongshu vertical video, or `--draft` for a 15-second fast preview).
+  2. Automatically builds and renders a cinema-grade **3-Act Promo Showreel**:
+     - **Act 1 (`0.0–2.8 s`)**: Wide aerial establishing view with **white-clay + subtle wireframe rapid build-up** (4 staggered construction waves replaying the modeling progression).
+     - **Act 2 (`2.8–3.9 s`)**: Smooth **dolly push-in & swoop** synchronized with a **luminous diagonal Clay → Full-Color PBR + Weather Lighting wipe**.
+     - **Act 3 (`3.9–10.0 s`)**: Continuous cinematic camera tour gliding past the colored hero facade, reflections, and signature details into a grand pull-back finale.
+  3. Inspect the 3 auto-exported keyframe checks in `out/promo_keyframes/` (`act1_clay_buildup.png`, `act2_color_wipe.png`, `act3_color_hero.png`) and deliver both `out/promo_video.mp4` and editable `out/promo_animated.blend`.
 
 ---
 
