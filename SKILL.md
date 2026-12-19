@@ -3,14 +3,15 @@ name: ai-blender-world
 description: >-
   Build ANY real-world 3D architectural or landscape world on Earth in Blender — shopping malls
   and commercial complexes (e.g. 秦皇岛茂业天地), scenic lakes and waterfront parks (e.g. 太原晋阳湖),
-  high-speed rail stations (e.g. 长治东站), university campuses, civic plazas, historic streets,
-  or any real OpenStreetMap neighborhood — using automatic cross-platform reference research
-  (Douyin, Xiaohongshu, Bilibili, Baidu, Google, OSM), 8 physical weather/lighting presets,
-  automated geometry & visual QA, optional Three.js GLB walkable web export, and a one-click
-  3-Act / 4-Act Promo Video generator (high-altitude drone clay build-up -> rapid color sweep ->
-  director's cut close-ups or one-take flyby -> grand aerial finale). Engineered for cross-model parity across Codex, Claude Code,
-  Antigravity, DeepSeek, and Doubao. Use whenever the user asks to model ANY real-world place
-  in Blender, render weather/atmosphere stills, export Three.js GLB, or generate a 3D promo video.
+  high-speed rail stations with full viaducts/roads/plazas (e.g. 长治东站), riverside landmark towers
+  with rivers/parks/bridges (e.g. 广州塔+珠江+广州塔公园), university campuses, civic plazas, historic
+  streets, or any real OpenStreetMap neighborhood — enforcing the No-Isolated-Landmarks holistic
+  district context rule, automatic cross-platform reference research (Douyin, Xiaohongshu, Bilibili,
+  Baidu, Google, OSM), 8 physical weather/lighting presets, automated geometry & visual QA, optional
+  Three.js GLB walkable web export, and a one-click 3-Act / 4-Act Promo Video generator. Engineered
+  for cross-model parity across Codex, Claude Code, Antigravity, DeepSeek, and Doubao. Use whenever
+  the user asks to model ANY real-world place in Blender, render weather/atmosphere stills, export
+  Three.js GLB, or generate a 3D promo video.
 ---
 
 # ai-blender-world — Real-World 3D Architectural & Landscape Modeling Skill
@@ -18,7 +19,25 @@ description: >-
 **Core Promise:** Any user, on any model (Codex, Claude Code, Antigravity, DeepSeek, Doubao), gives one natural-language request (e.g., *"建一座秦皇岛茂业天地 / 太原晋阳湖 / 长治东站，指定天气和具体特征"*) and moves step-by-step through an **8-module pipeline** to produce a grounded `.blend` world, multi-weather renders, an optional walkable Three.js `.glb` web scene, and an optional **one-click Director's Cut 4-Act Promo Video MP4** (high-altitude drone clay build-up → rapid color sweep → close-up cuts or one-take drone flyby → aerial finale).
 
 > **Why this skill closes the gap between weaker models and frontier models:**
-> Weaker models fail at 3D modeling mostly because they (1) guess coordinates without a metric plan, (2) hallucinate deprecated Blender `bpy` APIs, (3) write one giant fragile script, and (4) never verify geometry or renders. This skill eliminates all four failures by enforcing a **Metric Blueprint first**, offloading fragile geometry/materials/weather to **tested Python builders in `scripts/`**, splitting work into **short modular files**, and gating completion behind **automated geometry audit + visual before/after QA**.
+> Weaker models fail at 3D modeling mostly because they (1) guess coordinates without a metric plan, (2) hallucinate deprecated Blender `bpy` APIs, (3) build a naked isolated building with zero real-world surrounding roads/rivers/parks/viaducts, and (4) never verify geometry or renders. This skill eliminates all four failures by enforcing a **Metric Blueprint + Mandatory District Context Bundle first**, offloading fragile geometry/infrastructure/materials/weather to **tested Python builders in `scripts/`**, splitting work into **short modular files**, and gating completion behind **automated geometry audit + visual before/after QA**.
+
+---
+
+## Core Rule #0: Search-Driven Surrounding Auto-Discovery ("搜出来旁边有什么，就自动建什么")
+
+**NEVER build a naked standalone hero building, and NEVER guess/hardcode irrelevant stock templates!**
+Every place on Earth has its own real surrounding ecosystem that cannot be enumerated statically in advance. Instead, **automatically discover what ACTUALLY surrounds the target landmark first, then model everything discovered**:
+
+1. **Automated Geographic Surrounding Scan (Code-Driven — Run in Module 1):**
+   Run `python scripts/discover_context.py --place "<地点名>" --radius 600 --out ./site_data` (or pass `--lat/--lon`). It automatically queries real OpenStreetMap geography around the landmark and outputs:
+   - `site_data/context_discovery.md` & `context_discovery.json`: every real **river/lake/coastline, park/plaza/garden, bridge/viaduct/ramp, municipal road/avenue, railway/tram, and nearby landmark** with compass direction, distance, and span!
+   - `site_data/osm_local.json`: 1:1 local metric geometry ready to auto-extrude in Blender via `arch_kit.build_discovered_context(...)`!
+2. **Full-Platform Web Search Enrichment (Douyin / Xiaohongshu / Bilibili / Baidu / Google / Maps):**
+   Simultaneously search `"{地点} 周边 配套 航拍 俯拍 旁边有什么 地图"` to capture iconic surrounding details OSM tags may omit (e.g., elevated 2F drop-off ramps at **长治东站**, **珠江 + 广州塔公园 + 猎德大桥** next to **广州塔**, coastal cliffs/piers, historic streets, sculptures, or mountain ranges).
+3. **"Discovered → Blueprint → Modeled → QA-10 Verified" Closed Loop:**
+   - Record every real surrounding element found into `blueprint.json -> discovered_surroundings`.
+   - In Module 2 (`01_site.py`), auto-generate the real geographic layout with `arch_kit.build_discovered_context("./site_data/osm_local.json", exclude_hero_radius=...)`, then refine key discovered focal facilities (viaducts, avenues, rivers, parks, bridges, traffic, or custom `bmesh` local features).
+   - In Module 6 (`qa_audit.py`), **QA-10** cross-checks `blueprint.json -> discovered_surroundings` against the built Blender scene and flags `[FAIL]` if any major discovered surrounding category (waterways, parks/plazas, bridges/viaducts, roads, railways) was silently dropped!
 
 ---
 
@@ -44,24 +63,26 @@ Read only the reference files needed for the current module (progressive disclos
   - University / School Campus → [references/03_archetype_campus.md](./references/03_archetype_campus.md)
   - Civic Landmark / Plaza / Historic Complex → [references/04_archetype_landmark.md](./references/04_archetype_landmark.md)
 - **Actions:**
-  1. **Full-Platform Multi-Source Search:** Automatically search **every reachable platform** — **抖音 (Douyin), 小红书 (Xiaohongshu), B站 (Bilibili), 百度/百度百科 (Baidu), Google / Wikipedia, Satellite Maps & 720° Panoramas** — to gather real dimensions, drone roof silhouettes, street-level facade colors, signage text, lighting mood, and surrounding mountains/skyline. Only fall back to engineering standards (marked `inferred`) for figures not published anywhere.
-  2. *(Optional for campuses/districts)* Run `python scripts/fetch_osm.py --lat <LAT> --lon <LON> --radius <M> --out ./site_data` to pull real OpenStreetMap building/road footprints + a 2D verification overlay (`site_check_v1.png`).
-  3. Lock a single **Metric Coordinate Origin `(0, 0, 0)`** (e.g., center of the main station facade / main campus plaza, `Z = 0` = main plaza ground) and write `blueprint.json` validating against [templates/blueprint.schema.json](./templates/blueprint.schema.json).
-- **Gate 1:** Every hero structure, road, platform/track, signage text, weather preset, and camera has explicit **real meter dimensions**. Zero vague adjectives without numbers.
+  1. **Automatic Surrounding Discovery (`scripts/discover_context.py`):** First run `python scripts/discover_context.py --place "<地点名>" --radius 600 --out ./site_data` (or pass `--lat/--lon`) to automatically scan and list what REALLY exists around this landmark (`context_discovery.md`, `context_discovery.json`, `osm_local.json`: rivers/lakes, parks/plazas, bridges/viaducts, roads, railways, adjacent landmarks).
+  2. **Full-Platform Multi-Source Search:** Automatically search **every reachable platform** — **抖音 (Douyin), 小红书 (Xiaohongshu), B站 (Bilibili), 百度/百度百科 (Baidu), Google / Wikipedia, Satellite Maps & 720° Panoramas** — querying BOTH the hero architecture AND its real surroundings (`"{地点} 周边 配套 航拍 俯拍 旁边有什么"`). Combine web findings with `context_discovery.md`. Only fall back to engineering standards (marked `inferred`) for figures not published anywhere.
+  3. Lock a single **Metric Coordinate Origin `(0, 0, 0)`** (`Z = 0` = main ground/plaza level) and write `blueprint.json` validating against [templates/blueprint.schema.json](./templates/blueprint.schema.json) — **MUST fill `discovered_surroundings`** with everything real that search & `discover_context.py` found around this place!
+- **Gate 1:** Every hero structure AND every real surrounding facility discovered by search (`discovered_surroundings`) has an explicit plan and real meter dimensions. Zero naked standalone landmarks.
 
-### Module 2 — Site Ground, Horizon Backdrop & White-Box Massing (`01_site.py`, `02_massing.py`)
+### Module 2 — Site Ground, Auto-Built Discovered Context, Horizon Backdrop & White-Box Massing (`01_site.py`, `02_massing.py`)
 - **Actions:**
-  1. `01_site.py`: Build ground terrain/plaza paving, approach roads/viaducts, water reflection pools (if any), and a **360° horizon backdrop** (distant layered mountain ridge or low-poly urban skyline blocks — **never leave an empty void horizon**).
+  1. `01_site.py`: Build the **real discovered surrounding environment** — call `arch_kit.build_discovered_context("./site_data/osm_local.json", exclude_hero_radius=...)` to auto-generate all real discovered roads, bridges/viaducts, rivers/waterways, parks/plazas, railways, and surrounding blocks in 1:1 meters, and upgrade key focal surrounding items discovered in search using parametric primitives (`build_elevated_viaduct`, `build_urban_road_corridor`, `build_river_corridor`, `build_city_plaza_park`, `build_cable_stayed_bridge`, or custom `bmesh`), plus a **360° horizon backdrop** (`build_horizon_mountains` / `build_urban_skyline_ring`).
   2. `02_massing.py`: Place clean white-box massing blocks for all structures strictly from `blueprint.json` coordinates.
   3. Render a **4-viewpoint massing contact sheet** (`NE / NW / SE / SW` aerial views via `qa_audit.render_four_view_massing()`).
-- **Gate 2:** Proportions, building heights, road widths, and spatial hierarchy are confirmed before adding architectural detail.
+- **Gate 2:** Proportions, building heights, and all discovered surrounding facilities (viaducts/roads/rivers/parks/bridges) align cleanly before adding architectural detail.
 
-### Module 3 — Hero Architecture Assembly (`03_hero_arch.py`)
-- **Rule:** **Prefer calling tested parametric builders in `scripts/arch_kit.py`** over raw low-level `bpy.ops` loops. Only add custom `bmesh` extensions for unique landmark motifs (e.g., folded triangular mountain roof ridges, double-curved terminal shells, Chinese archways, iconic towers).
+### Module 3 — Hero Architecture & Signature Surroundings Assembly (`03_hero_arch.py`)
+- **Rule:** **Prefer calling tested parametric builders in `scripts/arch_kit.py`** over raw low-level `bpy.ops` loops, and write custom `bmesh` extensions for any unique hero motif or unique surrounding feature discovered during search!
 - **Available High-Level Builders (`scripts/arch_kit.py`):**
+  - **Auto-Discovery Context Engine (v1.4):** `build_discovered_context(osm_json_path, exclude_hero_radius=...)` (auto-builds real discovered roads, elevated bridges/viaducts, rivers/lakes, parks/plazas, railways & surrounding buildings directly from `discover_context.py`!)
+  - **Reusable Infrastructure Primitives (use whenever search discovers them):** `build_elevated_viaduct(...)`, `build_urban_road_corridor(...)`, `build_river_corridor(...)`, `build_cable_stayed_bridge(...)`, `build_city_plaza_park(...)`, `build_traffic_vehicles(...)`
+  - **Landmarks, Towers & Stations:** `build_landmark_tower(...)` (twisted hyperbolic lattice observation tower like Canton Tower + plinth + glowing observation decks + spire), `build_station_hall_block(...)`, `build_folded_ridge_roof(...)`, `build_curved_canopy_roof(...)`, `build_curtain_wall(...)`, `build_hsr_tracks_and_platforms(...)`, `build_cr400_train(...)`
   - **Commercial & Urban:** `build_commercial_podium(...)` (mall + atrium + canopy + LED + towers), `build_glass_tower(...)`, `build_led_billboard(...)`, `build_modular_building(...)`
-  - **Lakes, Parks & Historic:** `build_scenic_lake(...)` (organic shore + boardwalk + island), `build_arch_bridge(...)`, `build_chinese_pavilion(...)`, `build_campus_gate(...)`, `build_athletic_track_field(...)`
-  - **Stations & Landmarks:** `build_station_hall_block(...)`, `build_folded_ridge_roof(...)`, `build_curved_canopy_roof(...)`, `build_curtain_wall(...)`, `build_hsr_tracks_and_platforms(...)`, `build_cr400_train(...)`
+  - **Lakes, Parks & Campus:** `build_scenic_lake(...)` (organic shore + boardwalk + island), `build_arch_bridge(...)`, `build_chinese_pavilion(...)`, `build_campus_gate(...)`, `build_athletic_track_field(...)`
   - **Universal Global Context:** `build_from_osm_json(...)` (1:1 real OpenStreetMap roads/waters/buildings for ANY lat/lon on Earth!), `build_signage_letters(...)` (extruded CJK/Latin glowing text), `build_horizon_mountains(...)`, `build_urban_skyline_ring(...)`
 - **Gate 3:** Hero silhouette is unmistakably recognizable even in untextured clay view. No box-only placeholders survive for hero landmarks.
 
@@ -127,6 +148,7 @@ Read only the reference files needed for the current module (progressive disclos
 
 1. **Blender 4.0–5.x Compatibility:** Never hardcode deprecated Blender 3.x APIs. Always go through `scripts/compat_bpy.py` or check [references/07_bpy_4x_5x_guardrails.md](./references/07_bpy_4x_5x_guardrails.md).
 2. **Anti-Slop Ban List:**
+   - **NEVER build a naked isolated landmark** and **NEVER ignore real surrounding features found by search/`discover_context.py`**! Always populate `discovered_surroundings` in `blueprint.json` and pass `QA-10 Discovered Context`!
    - NEVER ship plain untextured boxes without bevels/frames for hero buildings.
    - NEVER hide bad geometry or horizon gaps with fake heavy fog/blur.
    - NEVER leave an empty grey void around the site (always add terrain + far backdrop).
