@@ -6,6 +6,8 @@ Run headlessly from your project directory:
 Optional flags after `--`:
   --skip-renders    Build .blend + run geometry audit only (fastest iteration)
   --skip-glb        Skip Module 7 Three.js GLB export
+  --promo           Run Module 8 Promo Video Generator (Clay Build-Up -> Color Wipe -> Tour)
+  --promo-draft     Run fast draft preview of Module 8 Promo Video
   --massing-only    Stop after Module 2 + 4-view massing sheet
 """
 
@@ -42,6 +44,7 @@ import _04_props_foliage as mod_props  # noqa: E402
 import _05_weather_light as mod_weather  # noqa: E402
 import _06_cameras_qa as mod_qa  # noqa: E402
 import _07_export_glb as mod_export  # noqa: E402
+import _08_promo_video as mod_promo  # noqa: E402
 
 
 def parse_extra_args() -> set:
@@ -87,10 +90,14 @@ def main() -> None:
     # Module 6: Cameras, hard geometry audit & visual renders
     audit_result = mod_qa.build(bp, ctx, render_stills=("--skip-renders" not in flags))
 
-    # Save master editable Blender project BEFORE glTF flattening!
+    # Save master editable Blender project BEFORE glTF flattening or promo animation!
     blend_path = os.path.join(out_dir, "world.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     print(f"[build_all] Saved editable Blender scene -> {blend_path}")
+
+    # Module 8 (Optional): One-Click Promo Video Showreel (run BEFORE GLB material flattening!)
+    if "--promo" in flags or "--promo-draft" in flags or bp.get("promo_video", {}).get("enabled", False):
+        mod_promo.build(bp, ctx, draft=("--promo-draft" in flags))
 
     # Module 7 (Optional): Three.js GLB export + web walkthrough bundle
     if bp.get("export_web", {}).get("enabled", False) and "--skip-glb" not in flags:
