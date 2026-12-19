@@ -1835,3 +1835,1102 @@ def build_from_osm_json(
         w_bm.free()
 
     return {"buildings": built_count, "roads": road_count, "waters": water_count, "objs": (bldg_obj, road_obj, water_obj)}
+
+
+# =============================================================================
+# District & Supporting Infrastructure Builders (v1.4 — Holistic Context Rule)
+# Ensures landmarks (HSR stations, towers, malls, parks) ALWAYS ship with real
+# surrounding viaducts, municipal roads, rivers, bridges, parks, and traffic!
+# =============================================================================
+
+
+def _resample_polyline_3d(points: Sequence[Tuple[float, float, float]], step: float = 4.0) -> List[Vector]:
+    """Subdivide a 3D polyline into evenly spaced Vectors for smooth viaducts/roads."""
+    pts = [Vector((float(p[0]), float(p[1]), float(p[2]))) for p in points]
+    if len(pts) < 2:
+        return pts
+    out = [pts[0]]
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        seg = b - a
+        dist = seg.length
+        if dist < 1e-4:
+            continue
+        n = max(1, int(math.ceil(dist / max(0.5, step))))
+        for k in range(1, n + 1):
+            out.append(a.lerp(b, k / float(n)))
+    return out
+
+
+def _polyline_tangents(pts: Sequence[Vector]) -> List[Vector]:
+    n = len(pts)
+    tangs = []
+    for i in range(n):
+        if i == 0:
+            t = pts[1] - pts[0]
+        elif i == n - 1:
+            t = pts[-1] - pts[-2]
+        else:
+            t = pts[i + 1] - pts[i - 1]
+        t_xy = Vector((t.x, t.y, 0.0))
+        if t_xy.length < 1e-5:
+            t_xy = Vector((1.0, 0.0, 0.0))
+        tangs.append(t_xy.normalized())
+    return tangs
+
+
+def _create_car_prototype(name: str, is_bus: bool, mat_body: bpy.types.Material) -> bpy.types.Mesh:
+    """Create a clean low-poly stylized vehicle mesh resting at Z = 0."""
+    bm = bmesh.new()
+    if is_bus:
+        L, W, H = 11.2, 2.50, 3.10
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 0, H * 0.5 + 0.35)) @ Matrix.Diagonal((L, W, H, 1.0)))
+        for wx in (-3.6, 3.6):
+            for wy in (-W * 0.46, W * 0.46):
+                bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((wx, wy, 0.42)) @ Matrix.Diagonal((0.88, 0.28, 0.84, 1.0)))
+    else:
+        L, W, H_low, H_cab = 4.50, 1.84, 0.82, 0.62
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 0, 0.30 + H_low * 0.5)) @ Matrix.Diagonal((L, W, H_low, 1.0)))
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((-0.18, 0, 0.30 + H_low + H_cab * 0.5)) @ Matrix.Diagonal((L * 0.52, W * 0.84, H_cab, 1.0)))
+        for wx in (-1.35, 1.35):
+            for wy in (-W * 0.47, W * 0.47):
+                bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((wx, wy, 0.32)) @ Matrix.Diagonal((0.64, 0.22, 0.64, 1.0)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(mat_body)
+    return mesh
+
+
+def build_traffic_vehicles(
+    centerline_pts: Sequence[Tuple[float, float, float]],
+    lane_offsets: Sequence[float] = (-2.6, 2.6),
+    spacing: float = 28.0,
+    bus_ratio: float = 0.15,
+    name_prefix: str = "Traffic",
+    collection: str = "04_Props",
+) -> List[bpy.types.Object]:
+    """
+    Populate instanced sedans & buses cleanly aligned to any 3D road or viaduct centerline.
+    Wheels sit directly on surface Z with zero floating or clipping.
+    """
+    pts = _resample_polyline_3d(centerline_pts, step=4.0)
+    if len(pts) < 2:
+        return []
+    tangs = _polyline_tangents(pts)
+
+    # Palette of tasteful realistic vehicle paint materials
+    palette = [
+        ("ABW_Car_White", (0.82, 0.83, 0.85)),
+        ("ABW_Car_Silver", (0.52, 0.55, 0.58)),
+        ("ABW_Car_DarkBlue", (0.10, 0.17, 0.30)),
+        ("ABW_Car_Graphite", (0.16, 0.17, 0.19)),
+        ("ABW_Car_Crimson", (0.56, 0.10, 0.10)),
+        ("ABW_Car_TaxiGold", (0.76, 0.52, 0.08)),
+    ]
+    car_meshes = []
+    for mname, col_rgb in palette:
+        mat = bpy.data.materials.get(mname)
+        if mat is None:
+            mat = bpy.data.materials.new(mname)
+            nt = cb.ensure_node_tree(mat)
+            bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf:
+                cb.set_bsdf(
+                    bsdf,
+                    **{
+                        "Base Color": (col_rgb[0], col_rgb[1], col_rgb[2], 1.0),
+                        "Metallic": 0.35,
+                        "Roughness": 0.24,
+                    },
+                )
+        mesh_name = f"{mname}_Mesh"
+        mesh = bpy.data.meshes.get(mesh_name) or _create_car_prototype(mesh_name, False, mat)
+        car_meshes.append(mesh)
+
+    bus_mat = pbr_kit.get_material("train_white")
+    bus_mesh = bpy.data.meshes.get("ABW_CityBus_Mesh") or _create_car_prototype("ABW_CityBus_Mesh", True, bus_mat)
+
+    rng = random.Random(hash(name_prefix) & 0xFFFFFFFF)
+    objs = []
+    accum = 0.0
+    next_dist = spacing * 0.45
+    idx = 0
+    for i in range(len(pts) - 1):
+        seg = pts[i + 1] - pts[i]
+        seg_len = seg.length
+        if seg_len < 1e-4:
+            continue
+        while accum + seg_len >= next_dist:
+            t = (next_dist - accum) / seg_len
+            pos = pts[i].lerp(pts[i + 1], t)
+            tang = tangs[i]
+            perp = Vector((-tang.y, tang.x, 0.0))
+            yaw = math.atan2(tang.y, tang.x)
+            # Slope pitch along viaduct ramps
+            horiz = math.hypot(seg.x, seg.y)
+            pitch = -math.atan2(seg.z, max(0.01, horiz))
+
+            for lane_i, off in enumerate(lane_offsets):
+                if rng.random() > 0.78:
+                    continue
+                is_bus = rng.random() < bus_ratio
+                mesh = bus_mesh if is_bus else rng.choice(car_meshes)
+                # Opposite lanes face opposite heading when negative/positive pair is used
+                dir_sign = 1.0 if off >= 0 else -1.0
+                c_pos = pos + perp * off
+                c_yaw = yaw if dir_sign > 0 else yaw + math.pi
+                c_pitch = pitch if dir_sign > 0 else -pitch
+                obj = cb.instance_mesh(
+                    mesh,
+                    f"{name_prefix}_Veh_{idx:03d}",
+                    location=(c_pos.x, c_pos.y, c_pos.z + 0.02),
+                    rotation_euler=(0.0, c_pitch, c_yaw),
+                    collection_name=collection,
+                )
+                objs.append(obj)
+                idx += 1
+            next_dist += spacing * rng.uniform(0.75, 1.35)
+        accum += seg_len
+    return objs
+
+
+def build_elevated_viaduct(
+    waypoints: Optional[Sequence[Tuple[float, float, float]]] = None,
+    deck_width: float = 14.0,
+    deck_thickness: float = 1.35,
+    guardrail_height: float = 1.05,
+    pier_spacing: float = 28.0,
+    add_traffic: bool = True,
+    name: str = "Dropoff_Viaduct",
+    collection: str = "01_Site",
+) -> List[bpy.types.Object]:
+    """
+    Build a continuous multi-lane elevated viaduct bridge & approach ramps (e.g. HSR station
+    2nd-floor drop-off viaduct connecting municipal avenues to the station entrance).
+    If `waypoints` is omitted, auto-builds a classic U-shaped station drop-off viaduct from
+    +X approach ramp (Z=0) -> front drop-off deck (Y=-18, Z=7.0) -> -X exit ramp (Z=0).
+    """
+    if waypoints is None:
+        # Classic U-shaped HSR station drop-off viaduct (East approach -> 2F drop-off -> West exit)
+        waypoints = [
+            (180.0, -160.0, 0.05),
+            (180.0, -90.0, 3.2),
+            (172.0, -40.0, 6.2),
+            (145.0, -20.0, 7.0),
+            (0.0, -18.0, 7.0),
+            (-145.0, -20.0, 7.0),
+            (-172.0, -40.0, 6.2),
+            (-180.0, -90.0, 3.2),
+            (-180.0, -160.0, 0.05),
+        ]
+
+    # Smooth Catmull-Rom interpolation across control points for graceful highway curves
+    ctrl = [Vector((float(p[0]), float(p[1]), float(p[2]))) for p in waypoints]
+    smooth_pts: List[Vector] = []
+    n_ctrl = len(ctrl)
+    sub = 8
+    for i in range(n_ctrl - 1):
+        p0 = ctrl[max(0, i - 1)]
+        p1 = ctrl[i]
+        p2 = ctrl[i + 1]
+        p3 = ctrl[min(n_ctrl - 1, i + 2)]
+        for k in range(sub):
+            t = k / float(sub)
+            t2, t3 = t * t, t * t * t
+            pt = 0.5 * (
+                (2.0 * p1)
+                + (-p0 + p2) * t
+                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+            )
+            pt.z = max(0.05, pt.z)
+            smooth_pts.append(pt)
+    smooth_pts.append(ctrl[-1])
+
+    tangs = _polyline_tangents(smooth_pts)
+    hw = deck_width * 0.5
+    objs: List[bpy.types.Object] = []
+
+    # 1. Asphalt Road Surface + Concrete Box Girder Underside
+    deck_bm = bmesh.new()
+    girder_bm = bmesh.new()
+    rail_bm = bmesh.new()
+    mark_bm = bmesh.new()
+
+    ring_top = []
+    ring_girder = []
+    for p, t in zip(smooth_pts, tangs):
+        perp = Vector((-t.y, t.x, 0.0))
+        l_top = deck_bm.verts.new(p - perp * hw)
+        r_top = deck_bm.verts.new(p + perp * hw)
+        ring_top.append((l_top, r_top))
+
+        g_hw = hw * 0.96
+        g_bot_hw = hw * 0.72
+        z_bot = max(-0.2, p.z - deck_thickness)
+        gl_t = girder_bm.verts.new(p - perp * g_hw - Vector((0, 0, 0.04)))
+        gr_t = girder_bm.verts.new(p + perp * g_hw - Vector((0, 0, 0.04)))
+        gr_b = girder_bm.verts.new(Vector((p.x, p.y, z_bot)) + perp * g_bot_hw)
+        gl_b = girder_bm.verts.new(Vector((p.x, p.y, z_bot)) - perp * g_bot_hw)
+        ring_girder.append((gl_t, gr_t, gr_b, gl_b))
+
+    for i in range(len(smooth_pts) - 1):
+        a0, a1 = ring_top[i]
+        b0, b1 = ring_top[i + 1]
+        deck_bm.faces.new((a0, a1, b1, b0))
+
+        g0 = ring_girder[i]
+        g1 = ring_girder[i + 1]
+        for k in range(4):
+            kn = (k + 1) % 4
+            girder_bm.faces.new((g0[k], g0[kn], g1[kn], g1[k]))
+
+        # Concrete side guardrails on both edges
+        p0, p1 = smooth_pts[i], smooth_pts[i + 1]
+        t0, t1 = tangs[i], tangs[i + 1]
+        perp0 = Vector((-t0.y, t0.x, 0.0))
+        perp1 = Vector((-t1.y, t1.x, 0.0))
+        for side in (-1.0, 1.0):
+            in_off = side * (hw - 0.32)
+            out_off = side * (hw + 0.04)
+            z_off = Vector((0, 0, guardrail_height))
+            v0 = rail_bm.verts.new(p0 + perp0 * in_off)
+            v1 = rail_bm.verts.new(p0 + perp0 * out_off)
+            v2 = rail_bm.verts.new(p0 + perp0 * out_off + z_off)
+            v3 = rail_bm.verts.new(p0 + perp0 * in_off + z_off)
+            w0 = rail_bm.verts.new(p1 + perp1 * in_off)
+            w1 = rail_bm.verts.new(p1 + perp1 * out_off)
+            w2 = rail_bm.verts.new(p1 + perp1 * out_off + z_off)
+            w3 = rail_bm.verts.new(p1 + perp1 * in_off + z_off)
+            rail_bm.faces.new((v3, v2, w2, w3))
+            rail_bm.faces.new((v2, v1, w1, w2))
+            rail_bm.faces.new((v0, v3, w3, w0))
+
+        # Dashed white lane lines (every other segment)
+        if i % 2 == 0:
+            for lane_off in (-hw * 0.34, 0.0, hw * 0.34):
+                m_w = 0.14
+                q0 = p0 + perp0 * lane_off + Vector((0, 0, 0.03))
+                q1 = p1 + perp1 * lane_off + Vector((0, 0, 0.03))
+                mv0 = mark_bm.verts.new(q0 - perp0 * m_w)
+                mv1 = mark_bm.verts.new(q0 + perp0 * m_w)
+                mv2 = mark_bm.verts.new(q1 + perp1 * m_w)
+                mv3 = mark_bm.verts.new(q1 - perp1 * m_w)
+                mark_bm.faces.new((mv0, mv1, mv2, mv3))
+
+    objs.append(cb.create_mesh_object(f"{name}_Deck_Asphalt", deck_bm, collection, material=pbr_kit.get_material("asphalt_road")))
+    objs.append(cb.create_mesh_object(f"{name}_BoxGirder", girder_bm, collection, material=pbr_kit.get_material("concrete_arch")))
+    objs.append(cb.create_mesh_object(f"{name}_Guardrails", rail_bm, collection, material=pbr_kit.get_material("concrete_arch")))
+    objs.append(cb.create_mesh_object(f"{name}_LaneMarks", mark_bm, collection, material=pbr_kit.get_material("road_marking_white")))
+
+    # 2. Grounded Concrete Piers along elevated portions (Z >= 2.0 m)
+    pier_bm = bmesh.new()
+    accum = 0.0
+    next_pier = pier_spacing * 0.5
+    for i in range(len(smooth_pts) - 1):
+        a, b = smooth_pts[i], smooth_pts[i + 1]
+        d = (b - a).length
+        if accum + d >= next_pier:
+            p = a.lerp(b, (next_pier - accum) / max(0.01, d))
+            if p.z >= 2.0:
+                t = tangs[i]
+                yaw = math.atan2(t.y, t.x)
+                pier_h = p.z - deck_thickness * 0.8 + 0.35
+                # Twin-column or broad hammerhead pier reaching Z = -0.35 m
+                mat_rot = Matrix.Translation((p.x, p.y, pier_h * 0.5 - 0.35)) @ Matrix.Rotation(yaw, 4, "Z")
+                bmesh.ops.create_cube(pier_bm, size=1.0, matrix=mat_rot @ Matrix.Diagonal((1.8, deck_width * 0.56, pier_h, 1.0)))
+                # Pier cap beam
+                cap_z = p.z - deck_thickness * 0.75
+                cap_mat = Matrix.Translation((p.x, p.y, cap_z)) @ Matrix.Rotation(yaw, 4, "Z")
+                bmesh.ops.create_cube(pier_bm, size=1.0, matrix=cap_mat @ Matrix.Diagonal((2.4, deck_width * 0.82, 0.9, 1.0)))
+            next_pier += pier_spacing
+        accum += d
+
+    if pier_bm.verts:
+        objs.append(cb.create_mesh_object(f"{name}_Piers", pier_bm, collection, material=pbr_kit.get_material("concrete_arch")))
+    else:
+        pier_bm.free()
+
+    if add_traffic:
+        objs.extend(build_traffic_vehicles(
+            [(p.x, p.y, p.z) for p in smooth_pts],
+            lane_offsets=(-hw * 0.45, hw * 0.15),
+            spacing=30.0,
+            bus_ratio=0.10,
+            name_prefix=f"{name}_Traffic",
+            collection="04_Props",
+        ))
+    return objs
+
+
+def build_urban_road_corridor(
+    points_2d: Sequence[Tuple[float, float]],
+    road_width: float = 22.0,
+    sidewalk_width: float = 4.0,
+    has_median: bool = True,
+    crosswalk_ratios: Sequence[float] = (0.25, 0.75),
+    add_lamps: bool = True,
+    add_traffic: bool = True,
+    name: str = "Urban_Avenue",
+    collection: str = "01_Site",
+) -> List[bpy.types.Object]:
+    """
+    Build a realistic multi-lane municipal avenue (asphalt roadbed, raised sidewalks,
+    yellow center line or green median strip, dashed lane markings, zebra crosswalks,
+    streetlamps, and instanced vehicles).
+    """
+    pts = _resample_polyline_3d([(p[0], p[1], 0.03) for p in points_2d], step=6.0)
+    if len(pts) < 2:
+        return []
+    tangs = _polyline_tangents(pts)
+    hw = road_width * 0.5
+    objs: List[bpy.types.Object] = []
+
+    road_bm = bmesh.new()
+    walk_bm = bmesh.new()
+    yel_bm = bmesh.new()
+    wht_bm = bmesh.new()
+    med_bm = bmesh.new()
+
+    for i in range(len(pts) - 1):
+        p0, p1 = pts[i], pts[i + 1]
+        t0, t1 = tangs[i], tangs[i + 1]
+        perp0 = Vector((-t0.y, t0.x, 0.0))
+        perp1 = Vector((-t1.y, t1.x, 0.0))
+
+        # Asphalt roadbed
+        v0 = road_bm.verts.new(p0 - perp0 * hw)
+        v1 = road_bm.verts.new(p0 + perp0 * hw)
+        v2 = road_bm.verts.new(p1 + perp1 * hw)
+        v3 = road_bm.verts.new(p1 - perp1 * hw)
+        road_bm.faces.new((v0, v1, v2, v3))
+
+        # Raised sidewalks on both sides
+        for side in (-1.0, 1.0):
+            in_e = side * hw
+            out_e = side * (hw + sidewalk_width)
+            z_sw = Vector((0, 0, 0.16))
+            sw0 = walk_bm.verts.new(p0 + perp0 * in_e + z_sw)
+            sw1 = walk_bm.verts.new(p0 + perp0 * out_e + z_sw)
+            sw2 = walk_bm.verts.new(p1 + perp1 * out_e + z_sw)
+            sw3 = walk_bm.verts.new(p1 + perp1 * in_e + z_sw)
+            walk_bm.faces.new((sw0, sw1, sw2, sw3) if side > 0 else (sw1, sw0, sw3, sw2))
+
+        # Center divider (landscaped median or double yellow line)
+        if has_median and road_width >= 16.0:
+            mw = 1.2
+            mz = Vector((0, 0, 0.18))
+            m0 = med_bm.verts.new(p0 - perp0 * mw + mz)
+            m1 = med_bm.verts.new(p0 + perp0 * mw + mz)
+            m2 = med_bm.verts.new(p1 + perp1 * mw + mz)
+            m3 = med_bm.verts.new(p1 - perp1 * mw + mz)
+            med_bm.faces.new((m0, m1, m2, m3))
+        else:
+            for yoff in (-0.18, 0.18):
+                yw = 0.09
+                q0 = p0 + perp0 * yoff + Vector((0, 0, 0.02))
+                q1 = p1 + perp1 * yoff + Vector((0, 0, 0.02))
+                y0 = yel_bm.verts.new(q0 - perp0 * yw)
+                y1 = yel_bm.verts.new(q0 + perp0 * yw)
+                y2 = yel_bm.verts.new(q1 + perp1 * yw)
+                y3 = yel_bm.verts.new(q1 - perp1 * yw)
+                yel_bm.faces.new((y0, y1, y2, y3))
+
+        # Dashed white lane lines
+        if i % 2 == 0:
+            lane_offs = (-hw * 0.55, hw * 0.55) if road_width < 20.0 else (-hw * 0.68, -hw * 0.34, hw * 0.34, hw * 0.68)
+            for loff in lane_offs:
+                mw = 0.12
+                q0 = p0 + perp0 * loff + Vector((0, 0, 0.02))
+                q1 = p1 + perp1 * loff + Vector((0, 0, 0.02))
+                w0 = wht_bm.verts.new(q0 - perp0 * mw)
+                w1 = wht_bm.verts.new(q0 + perp0 * mw)
+                w2 = wht_bm.verts.new(q1 + perp1 * mw)
+                w3 = wht_bm.verts.new(q1 - perp1 * mw)
+                wht_bm.faces.new((w0, w1, w2, w3))
+
+    # Zebra crosswalk stripes at requested fractional ratios
+    for ratio in crosswalk_ratios:
+        idx = max(1, min(len(pts) - 2, int(ratio * (len(pts) - 1))))
+        cp = pts[idx] + Vector((0, 0, 0.025))
+        t = tangs[idx]
+        perp = Vector((-t.y, t.x, 0.0))
+        stripes = max(4, int(road_width / 1.4))
+        for s in range(stripes):
+            off = -hw + 1.1 + s * ((road_width - 2.2) / max(1, stripes - 1))
+            sc = cp + perp * off
+            sw = 0.30
+            sl = 2.2
+            c0 = wht_bm.verts.new(sc - t * sl - perp * sw)
+            c1 = wht_bm.verts.new(sc - t * sl + perp * sw)
+            c2 = wht_bm.verts.new(sc + t * sl + perp * sw)
+            c3 = wht_bm.verts.new(sc + t * sl - perp * sw)
+            wht_bm.faces.new((c0, c1, c2, c3))
+
+    objs.append(cb.create_mesh_object(f"{name}_Asphalt", road_bm, collection, material=pbr_kit.get_material("asphalt_road")))
+    objs.append(cb.create_mesh_object(f"{name}_Sidewalks", walk_bm, collection, material=pbr_kit.get_material("plaza_granite")))
+    objs.append(cb.create_mesh_object(f"{name}_WhiteMarks", wht_bm, collection, material=pbr_kit.get_material("road_marking_white")))
+    if yel_bm.verts:
+        objs.append(cb.create_mesh_object(f"{name}_YellowMarks", yel_bm, collection, material=pbr_kit.get_material("road_marking_yellow")))
+    else:
+        yel_bm.free()
+    if med_bm.verts:
+        objs.append(cb.create_mesh_object(f"{name}_Median", med_bm, collection, material=pbr_kit.get_material("grass_turf")))
+    else:
+        med_bm.free()
+
+    # Optional streetlamps along sidewalks
+    if add_lamps:
+        lamp_pts = []
+        accum = 0.0
+        next_l = 18.0
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            d = (b - a).length
+            if accum + d >= next_l:
+                p = a.lerp(b, (next_l - accum) / max(0.01, d))
+                perp = Vector((-tangs[i].y, tangs[i].x, 0.0))
+                for side in (-1.0, 1.0):
+                    lp = p + perp * (side * (hw + 1.2))
+                    lamp_pts.append((lp.x, lp.y, 0.16))
+                next_l += 34.0
+            accum += d
+        if lamp_pts:
+            objs.extend(build_streetlamps(lamp_pts, height=8.2, collection="04_Props"))
+
+    if add_traffic:
+        objs.extend(build_traffic_vehicles(
+            [(p.x, p.y, p.z) for p in pts],
+            lane_offsets=(-hw * 0.52, hw * 0.52),
+            spacing=38.0,
+            bus_ratio=0.18,
+            name_prefix=f"{name}_Traffic",
+            collection="04_Props",
+        ))
+    return objs
+
+
+def build_river_corridor(
+    river_y: float = 160.0,
+    river_width: float = 180.0,
+    river_length: float = 1400.0,
+    curve_amplitude: float = 22.0,
+    promenade_width: float = 16.0,
+    park_belt_width: float = 48.0,
+    water_z: float = 0.05,
+    bank_z: float = 1.45,
+    add_park_trees: bool = True,
+    name: str = "Urban_River",
+    collection: str = "01_Site",
+) -> List[bpy.types.Object]:
+    """
+    Build a grand urban river flowing alongside a landmark (e.g. Pearl River beneath
+    Canton Tower, Huangpu River beside Oriental Pearl, or any waterfront CBD):
+    reflective river surface (sits cleanly above base ground Z=-0.08) + stepped stone
+    embankments on both banks + riverside pedestrian promenades + waterfront park
+    lawns & instanced riverside trees.
+    """
+    objs: List[bpy.types.Object] = []
+    segs = 48
+    half_len = river_length * 0.5
+    half_w = river_width * 0.5
+
+    xs = [(-half_len + river_length * (i / float(segs))) for i in range(segs + 1)]
+    ys = [river_y + curve_amplitude * math.sin((x / river_length) * math.pi * 2.0) for x in xs]
+
+    water_bm = bmesh.new()
+    wall_bm = bmesh.new()
+    prom_bm = bmesh.new()
+    park_bm = bmesh.new()
+
+    for i in range(segs):
+        x0, x1 = xs[i], xs[i + 1]
+        y0, y1 = ys[i], ys[i + 1]
+
+        # Water ribbon
+        wv0 = water_bm.verts.new((x0, y0 - half_w, water_z))
+        wv1 = water_bm.verts.new((x1, y1 - half_w, water_z))
+        wv2 = water_bm.verts.new((x1, y1 + half_w, water_z))
+        wv3 = water_bm.verts.new((x0, y0 + half_w, water_z))
+        water_bm.faces.new((wv0, wv1, wv2, wv3))
+
+        # Both banks: stone embankment seawall -> promenade -> green waterfront park belt
+        for side in (-1.0, 1.0):
+            ey0 = y0 + side * half_w
+            ey1 = y1 + side * half_w
+            py0 = ey0 + side * promenade_width
+            py1 = ey1 + side * promenade_width
+            ky0 = py0 + side * park_belt_width
+            ky1 = py1 + side * park_belt_width
+
+            # Embankment vertical stone face (water_z - 0.3 -> bank_z) + outer step-down
+            ew0 = wall_bm.verts.new((x0, ey0, water_z - 0.3))
+            ew1 = wall_bm.verts.new((x1, ey1, water_z - 0.3))
+            ew2 = wall_bm.verts.new((x1, ey1, bank_z))
+            ew3 = wall_bm.verts.new((x0, ey0, bank_z))
+            wall_bm.faces.new((ew0, ew1, ew2, ew3) if side < 0 else (ew1, ew0, ew3, ew2))
+
+            # Riverside pedestrian promenade at bank_z
+            p0 = prom_bm.verts.new((x0, ey0, bank_z))
+            p1 = prom_bm.verts.new((x1, ey1, bank_z))
+            p2 = prom_bm.verts.new((x1, py1, bank_z))
+            p3 = prom_bm.verts.new((x0, py0, bank_z))
+            prom_bm.faces.new((p0, p1, p2, p3) if side > 0 else (p1, p0, p3, p2))
+
+            # Smooth outer stone wall down from promenade to park lawn
+            ow0 = wall_bm.verts.new((x0, py0, 0.10))
+            ow1 = wall_bm.verts.new((x1, py1, 0.10))
+            ow2 = wall_bm.verts.new((x1, py1, bank_z))
+            ow3 = wall_bm.verts.new((x0, py0, bank_z))
+            wall_bm.faces.new((ow0, ow1, ow2, ow3) if side > 0 else (ow1, ow0, ow3, ow2))
+
+            # Waterfront green park lawn belt
+            k0 = park_bm.verts.new((x0, py0, 0.12))
+            k1 = park_bm.verts.new((x1, py1, 0.12))
+            k2 = park_bm.verts.new((x1, ky1, 0.12))
+            k3 = park_bm.verts.new((x0, ky0, 0.12))
+            park_bm.faces.new((k0, k1, k2, k3) if side > 0 else (k1, k0, k3, k2))
+
+    objs.append(cb.create_mesh_object(f"{name}_WaterSurface", water_bm, collection, material=pbr_kit.get_material("water_reflect")))
+    objs.append(cb.create_mesh_object(f"{name}_Embankments", wall_bm, collection, material=pbr_kit.get_material("concrete_arch")))
+    objs.append(cb.create_mesh_object(f"{name}_Promenade", prom_bm, collection, material=pbr_kit.get_material("plaza_granite")))
+    objs.append(cb.create_mesh_object(f"{name}_ParkBelt", park_bm, collection, material=pbr_kit.get_material("grass_turf")))
+
+    # Riverside promenade lamps & park trees
+    if add_park_trees:
+        rng = random.Random(42)
+        tree_pts = []
+        lamp_pts = []
+        for i in range(2, segs - 1, 2):
+            for side in (-1.0, 1.0):
+                tx = xs[i] + rng.uniform(-5.0, 5.0)
+                ty_park = ys[i] + side * (half_w + promenade_width + rng.uniform(6.0, park_belt_width - 5.0))
+                tree_pts.append((tx, ty_park, 0.12))
+                if i % 4 == 0:
+                    ty_lamp = ys[i] + side * (half_w + 3.2)
+                    lamp_pts.append((xs[i], ty_lamp, bank_z))
+        objs.extend(build_instanced_trees(tree_pts, style="deciduous", collection="04_Props"))
+        if lamp_pts:
+            objs.extend(build_streetlamps(lamp_pts, height=6.2, collection="04_Props"))
+    return objs
+
+
+def build_cable_stayed_bridge(
+    center_x: float = 280.0,
+    river_y: float = 160.0,
+    span_length: float = 260.0,
+    deck_width: float = 20.0,
+    deck_arch_z: float = 12.0,
+    pylon_height: float = 78.0,
+    name: str = "River_CableBridge",
+    collection: str = "03_Hero",
+) -> List[bpy.types.Object]:
+    """
+    Build a signature urban cross-river cable-stayed bridge (e.g., Liede Bridge /
+    Guangzhou Bridge spanning the Pearl River near Canton Tower).
+    """
+    objs: List[bpy.types.Object] = []
+    segs = 32
+    y_start = river_y - span_length * 0.5
+    y_end = river_y + span_length * 0.5
+    hw = deck_width * 0.5
+
+    deck_bm = bmesh.new()
+    girder_bm = bmesh.new()
+    rail_bm = bmesh.new()
+
+    pts = []
+    for i in range(segs + 1):
+        u = i / float(segs)
+        y = y_start + span_length * u
+        z = 0.25 + deck_arch_z * math.sin(u * math.pi)
+        pts.append(Vector((center_x, y, z)))
+
+    for i in range(segs):
+        p0, p1 = pts[i], pts[i + 1]
+        v0 = deck_bm.verts.new((p0.x - hw, p0.y, p0.z))
+        v1 = deck_bm.verts.new((p0.x + hw, p0.y, p0.z))
+        v2 = deck_bm.verts.new((p1.x + hw, p1.y, p1.z))
+        v3 = deck_bm.verts.new((p1.x - hw, p1.y, p1.z))
+        deck_bm.faces.new((v0, v1, v2, v3))
+
+        # Box girder body
+        gh = 1.6
+        g0 = girder_bm.verts.new((p0.x - hw, p0.y, p0.z - 0.04))
+        g1 = girder_bm.verts.new((p0.x + hw, p0.y, p0.z - 0.04))
+        g2 = girder_bm.verts.new((p0.x + hw * 0.8, p0.y, p0.z - gh))
+        g3 = girder_bm.verts.new((p0.x - hw * 0.8, p0.y, p0.z - gh))
+        h0 = girder_bm.verts.new((p1.x - hw, p1.y, p1.z - 0.04))
+        h1 = girder_bm.verts.new((p1.x + hw, p1.y, p1.z - 0.04))
+        h2 = girder_bm.verts.new((p1.x + hw * 0.8, p1.y, p1.z - gh))
+        h3 = girder_bm.verts.new((p1.x - hw * 0.8, p1.y, p1.z - gh))
+        for k in range(4):
+            kn = (k + 1) % 4
+            girder_bm.faces.new(([g0, g1, g2, g3][k], [g0, g1, g2, g3][kn], [h0, h1, h2, h3][kn], [h0, h1, h2, h3][k]))
+
+        for sx in (-hw + 0.25, hw - 0.25):
+            r0 = rail_bm.verts.new((p0.x + sx, p0.y, p0.z))
+            r1 = rail_bm.verts.new((p1.x + sx, p1.y, p1.z))
+            r2 = rail_bm.verts.new((p1.x + sx, p1.y, p1.z + 1.2))
+            r3 = rail_bm.verts.new((p0.x + sx, p0.y, p0.z + 1.2))
+            rail_bm.faces.new((r0, r1, r2, r3))
+
+    objs.append(cb.create_mesh_object(f"{name}_Deck", deck_bm, collection, material=pbr_kit.get_material("asphalt_road")))
+    objs.append(cb.create_mesh_object(f"{name}_Girder", girder_bm, collection, material=pbr_kit.get_material("concrete_arch")))
+    objs.append(cb.create_mesh_object(f"{name}_Railings", rail_bm, collection, material=pbr_kit.get_material("metal_aluminum")))
+
+    # Sculptural A-Frame Pylons & Tension Stay Cables
+    pylon_bm = bmesh.new()
+    cable_bm = bmesh.new()
+    pylon_ys = [river_y - span_length * 0.22, river_y + span_length * 0.22]
+    for py in pylon_ys:
+        # Twin angled legs converging at top (A-frame) grounded down to Z = -3.0 m
+        for side in (-1.0, 1.0):
+            base_pt = Vector((center_x + side * (hw + 2.2), py, -3.0))
+            top_pt = Vector((center_x + side * 1.4, py, pylon_height))
+            vec = top_pt - base_pt
+            mid = (base_pt + top_pt) * 0.5
+            quat = vec.normalized().to_track_quat("Z", "Y")
+            m = Matrix.Translation(mid) @ quat.to_matrix().to_4x4() @ Matrix.Diagonal((2.8, 3.6, vec.length, 1.0))
+            bmesh.ops.create_cube(pylon_bm, size=1.0, matrix=m)
+        # Crossbeams at deck level & upper crown
+        for cz, cw in ((deck_arch_z * 0.72, deck_width + 4.5), (pylon_height * 0.74, deck_width * 0.45), (pylon_height - 2.0, 5.5)):
+            bmesh.ops.create_cube(pylon_bm, size=1.0, matrix=Matrix.Translation((center_x, py, cz)) @ Matrix.Diagonal((cw, 2.8, 2.6, 1.0)))
+
+        # Fan of stay cables on both left/right edges toward span deck
+        n_cables = 7
+        for k in range(1, n_cables + 1):
+            frac = k / float(n_cables)
+            anchor_z = pylon_height * (0.52 + 0.42 * frac)
+            for dir_y in (-1.0, 1.0):
+                deck_y = py + dir_y * (14.0 + frac * (span_length * 0.21))
+                u_d = max(0.02, min(0.98, (deck_y - y_start) / span_length))
+                deck_z = 0.25 + deck_arch_z * math.sin(u_d * math.pi)
+                for side in (-1.0, 1.0):
+                    c_top = Vector((center_x + side * (hw * 0.35 * (1.0 - frac * 0.65)), py, anchor_z))
+                    c_bot = Vector((center_x + side * (hw - 0.4), deck_y, deck_z + 0.5))
+                    cv = c_bot - c_top
+                    cm = (c_top + c_bot) * 0.5
+                    cq = cv.normalized().to_track_quat("Z", "Y")
+                    bmesh.ops.create_cone(
+                        cable_bm, cap_ends=False, segments=6,
+                        radius1=0.14, radius2=0.14, depth=cv.length,
+                        matrix=Matrix.Translation(cm) @ cq.to_matrix().to_4x4(),
+                    )
+
+    objs.append(cb.create_mesh_object(f"{name}_Pylons", pylon_bm, collection, material=pbr_kit.get_material("concrete_arch")))
+    objs.append(cb.create_mesh_object(f"{name}_StayCables", cable_bm, collection, material=pbr_kit.get_material("metal_aluminum")))
+    return objs
+
+
+def build_landmark_tower(
+    center: Tuple[float, float] = (0.0, 0.0),
+    total_height: float = 320.0,
+    base_rx: float = 32.0,
+    base_ry: float = 24.0,
+    waist_ratio: float = 0.46,
+    twist_deg: float = 135.0,
+    spire_height: float = 85.0,
+    n_columns: int = 24,
+    name: str = "Landmark_Tower",
+    collection: str = "03_Hero",
+) -> List[bpy.types.Object]:
+    """
+    Build an iconic twisted hyperbolic lattice observation tower (e.g. Canton Tower /
+    "小蛮腰" or city landmark TV tower) with stepped entry plinth, criss-cross steel
+    diagrid exoskeleton, glazed central core, illuminated observation decks, and spire!
+    """
+    cx, cy = float(center[0]), float(center[1])
+    body_h = max(80.0, total_height - spire_height)
+    objs: List[bpy.types.Object] = []
+
+    # 1. Stepped circular architectural plinth base grounded to Z = -0.5 m
+    plinth_bm = bmesh.new()
+    for r_mult, z0, z1 in ((1.65, -0.5, 2.4), (1.35, 2.4, 6.0), (1.12, 6.0, 10.0)):
+        h = z1 - z0
+        bmesh.ops.create_cone(
+            plinth_bm, cap_ends=True, cap_tris=False, segments=48,
+            radius1=base_rx * r_mult, radius2=base_rx * r_mult * 0.98, depth=h,
+            matrix=Matrix.Translation((cx, cy, z0 + h * 0.5)),
+        )
+    objs.append(cb.create_mesh_object(f"{name}_Plinth", plinth_bm, collection, material=pbr_kit.get_material("stone_travertine")))
+
+    # Helper for twisted hyperboloid radius profile (narrow waist around 62% height)
+    def tower_point(u: float, angle_rad: float, twist_sign: float = 1.0) -> Vector:
+        # Hyperbolic waist curve
+        waist_u = 0.62
+        d = (u - waist_u) / max(waist_u, 1.0 - waist_u)
+        scale = waist_ratio + (1.0 - waist_ratio) * (d * d) * (1.0 if u < waist_u else 0.68)
+        tw = math.radians(twist_deg) * u * twist_sign
+        a = angle_rad + tw
+        rx = base_rx * scale
+        ry = base_ry * scale
+        return Vector((cx + rx * math.cos(a), cy + ry * math.sin(a), 10.0 + u * (body_h - 10.0)))
+
+    # 2. Inner Concrete/Glazed Core Cylinder + Glowing Observation Decks
+    core_bm = bmesh.new()
+    glow_bm = bmesh.new()
+    core_r = min(base_rx, base_ry) * waist_ratio * 0.62
+    bmesh.ops.create_cone(
+        core_bm, cap_ends=True, cap_tris=False, segments=28,
+        radius1=core_r * 1.15, radius2=core_r * 0.85, depth=body_h,
+        matrix=Matrix.Translation((cx, cy, body_h * 0.5)),
+    )
+    # Multi-tier observation decks / glowing rings
+    for deck_u, deck_h in ((0.22, 4.5), (0.62, 5.5), (0.88, 7.0), (0.985, 6.0)):
+        p_ref = tower_point(deck_u, 0.0, 1.0)
+        dr = math.hypot(p_ref.x - cx, p_ref.y - cy) * 0.95
+        dz = 10.0 + deck_u * (body_h - 10.0)
+        bmesh.ops.create_cone(
+            core_bm, cap_ends=True, cap_tris=False, segments=36,
+            radius1=dr, radius2=dr * 0.96, depth=deck_h,
+            matrix=Matrix.Translation((cx, cy, dz)),
+        )
+        bmesh.ops.create_cone(
+            glow_bm, cap_ends=True, cap_tris=False, segments=36,
+            radius1=dr * 1.02, radius2=dr * 1.02, depth=deck_h * 0.42,
+            matrix=Matrix.Translation((cx, cy, dz)),
+        )
+    objs.append(cb.create_mesh_object(f"{name}_Core", core_bm, collection, material=pbr_kit.get_material("glass_lowe")))
+    objs.append(cb.create_mesh_object(f"{name}_DeckGlow", glow_bm, collection, material=pbr_kit.get_material("led_screen_glow")))
+
+    # 3. Iconic Twisted Criss-Cross Steel Exoskeleton Columns & Horizontal Rings
+    steel_bm = bmesh.new()
+    levels = 20
+    # Helical columns (both CW and CCW for authentic lattice diagrid!)
+    for twist_sign in (1.0, -1.0):
+        col_r = 0.52 if twist_sign > 0 else 0.34
+        step_cols = 1 if twist_sign > 0 else 2
+        for ci in range(0, n_columns, step_cols):
+            base_ang = (ci / float(n_columns)) * math.tau
+            for lv in range(levels):
+                u0 = lv / float(levels)
+                u1 = (lv + 1) / float(levels)
+                p0 = tower_point(u0, base_ang, twist_sign)
+                p1 = tower_point(u1, base_ang, twist_sign)
+                seg = p1 - p0
+                mid = (p0 + p1) * 0.5
+                q = seg.normalized().to_track_quat("Z", "Y")
+                bmesh.ops.create_cone(
+                    steel_bm, cap_ends=False, segments=6,
+                    radius1=col_r, radius2=col_r, depth=seg.length * 1.02,
+                    matrix=Matrix.Translation(mid) @ q.to_matrix().to_4x4(),
+                )
+
+    # Horizontal structural steel rings
+    for lv in range(1, levels + 1):
+        u = lv / float(levels)
+        ring_pts = [tower_point(u, (ci / float(n_columns)) * math.tau, 1.0) for ci in range(n_columns)]
+        for ci in range(n_columns):
+            p0 = ring_pts[ci]
+            p1 = ring_pts[(ci + 1) % n_columns]
+            seg = p1 - p0
+            mid = (p0 + p1) * 0.5
+            q = seg.normalized().to_track_quat("Z", "Y")
+            bmesh.ops.create_cone(
+                steel_bm, cap_ends=False, segments=6,
+                radius1=0.38, radius2=0.38, depth=seg.length * 1.04,
+                matrix=Matrix.Translation(mid) @ q.to_matrix().to_4x4(),
+            )
+
+    # Rooftop tapered broadcast spire mast
+    spire_base_z = body_h
+    bmesh.ops.create_cone(
+        steel_bm, cap_ends=True, cap_tris=False, segments=16,
+        radius1=3.2, radius2=0.35, depth=spire_height,
+        matrix=Matrix.Translation((cx, cy, spire_base_z + spire_height * 0.5)),
+    )
+    objs.append(cb.create_mesh_object(f"{name}_SteelDiagrid_Spire", steel_bm, collection, material=pbr_kit.get_material("metal_aluminum")))
+    return objs
+
+
+def build_city_plaza_park(
+    center: Tuple[float, float] = (0.0, -140.0),
+    width: float = 220.0,
+    depth: float = 180.0,
+    include_fountain: bool = True,
+    tree_count: int = 70,
+    name: str = "Civic_Park_Plaza",
+    collection: str = "01_Site",
+) -> List[bpy.types.Object]:
+    """
+    Build a landscaped civic plaza & park (e.g. Canton Tower Park / Station West
+    Square Garden) with central circular fountain & sculpture, radial stone paths,
+    green lawn quadrants, pedestrian streetlamps, and instanced park trees.
+    """
+    cx, cy = float(center[0]), float(center[1])
+    objs: List[bpy.types.Object] = []
+
+    # Base lawn bed + cross & perimeter stone walkways
+    objs.append(cb.make_box(
+        f"{name}_ParkLawn",
+        center=(cx, cy, 0.04),
+        size=(width, depth, 0.08),
+        collection_name=collection,
+        material=pbr_kit.get_material("grass_turf"),
+    ))
+    objs.append(cb.make_box(
+        f"{name}_AxisWalk_NS",
+        center=(cx, cy, 0.09),
+        size=(18.0, depth, 0.06),
+        collection_name=collection,
+        material=pbr_kit.get_material("plaza_granite"),
+    ))
+    objs.append(cb.make_box(
+        f"{name}_AxisWalk_EW",
+        center=(cx, cy, 0.09),
+        size=(width, 14.0, 0.06),
+        collection_name=collection,
+        material=pbr_kit.get_material("plaza_granite"),
+    ))
+
+    # Central circular plaza & reflective fountain centerpiece
+    if include_fountain:
+        f_bm = bmesh.new()
+        bmesh.ops.create_cone(
+            f_bm, cap_ends=True, cap_tris=False, segments=48,
+            radius1=28.0, radius2=28.0, depth=0.14,
+            matrix=Matrix.Translation((cx, cy, 0.08)),
+        )
+        objs.append(cb.create_mesh_object(f"{name}_CenterCircle", f_bm, collection, material=pbr_kit.get_material("stone_travertine")))
+
+        pool_bm = bmesh.new()
+        bmesh.ops.create_cone(
+            pool_bm, cap_ends=True, cap_tris=False, segments=48,
+            radius1=16.5, radius2=16.5, depth=0.35,
+            matrix=Matrix.Translation((cx, cy, 0.20)),
+        )
+        objs.append(cb.create_mesh_object(f"{name}_FountainWater", pool_bm, collection, material=pbr_kit.get_material("water_reflect")))
+
+        rim_bm = bmesh.new()
+        bmesh.ops.create_cone(
+            rim_bm, cap_ends=True, cap_tris=False, segments=16,
+            radius1=2.2, radius2=0.6, depth=6.5,
+            matrix=Matrix.Translation((cx, cy, 3.35)),
+        )
+        objs.append(cb.create_mesh_object(f"{name}_FountainSculpture", rim_bm, collection, material=pbr_kit.get_material("train_gold_stripe")))
+
+    # Natural scattered park trees outside central walkways & fountain
+    rng = random.Random(hash(name) & 0xFFFFFFFF)
+    tpts = []
+    attempts = 0
+    while len(tpts) < tree_count and attempts < tree_count * 8:
+        attempts += 1
+        tx = cx + rng.uniform(-width * 0.46, width * 0.46)
+        ty = cy + rng.uniform(-depth * 0.46, depth * 0.46)
+        if abs(tx - cx) < 12.5 or abs(ty - cy) < 10.5 or math.hypot(tx - cx, ty - cy) < 31.0:
+            continue
+        tpts.append((tx, ty, 0.08))
+    if tpts:
+        objs.extend(build_instanced_trees(tpts, style="deciduous", collection="04_Props"))
+
+    # Warm pedestrian lamps lining the main N-S promenade
+    lpts = []
+    for dy in range(-int(depth * 0.42), int(depth * 0.43), 24):
+        if abs(dy) < 30:
+            continue
+        lpts.append((cx - 10.5, cy + dy, 0.10))
+        lpts.append((cx + 10.5, cy + dy, 0.10))
+    if lpts:
+        objs.extend(build_streetlamps(lpts, height=5.2, collection="04_Props"))
+    return objs
+
+
+def build_discovered_context(
+    osm_json_path: str,
+    exclude_hero_radius: float = 45.0,
+    max_buildings: int = 200,
+    add_park_trees: bool = True,
+    collection: str = "01_Site",
+) -> dict:
+    """
+    Data-Driven Auto-Context Builder ("搜出来旁边有什么，就自动建什么"):
+    Reads `osm_local.json` generated by `scripts/discover_context.py` for ANY real-world
+    place on Earth and automatically builds EVERYTHING real discovered around the hero:
+      - Surrounding building footprints (excluding `exclude_hero_radius` at center for your Hero)
+      - Municipal roads scaled by real lane counts
+      - Elevated bridges & viaduct decks (`bridges_viaducts`) raised cleanly with grounded piers
+      - Rivers, canals & lakes (both closed water polygons and wide linear river waterways!)
+      - Parks, gardens & civic plazas (turf / stone paving + optional instanced park trees)
+      - Railways & transit corridors
+    """
+    import json
+    with open(osm_json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    created = {"buildings": 0, "roads": 0, "bridges_viaducts": 0, "waters": 0, "parks_plazas": 0, "railways": 0, "objs": []}
+
+    # 1. Surrounding Buildings (outside hero footprint)
+    b_bm = bmesh.new()
+    for b in data.get("buildings", [])[:max_buildings]:
+        bcx, bcy = b["center"]
+        if exclude_hero_radius > 0.0 and math.hypot(bcx, bcy) < exclude_hero_radius:
+            continue
+        poly = b.get("polygon", [])
+        if len(poly) >= 3 and poly[0] == poly[-1]:
+            poly = poly[:-1]
+        if len(poly) < 3:
+            continue
+        h = max(4.0, float(b.get("est_height_m", 14.0)))
+        try:
+            bot_v = [b_bm.verts.new((p[0], p[1], -0.25)) for p in poly]
+            top_v = [b_bm.verts.new((p[0], p[1], h)) for p in poly]
+            b_bm.faces.new(top_v)
+            for i in range(len(poly)):
+                j = (i + 1) % len(poly)
+                b_bm.faces.new((bot_v[i], bot_v[j], top_v[j], top_v[i]))
+            created["buildings"] += 1
+        except Exception:
+            continue
+    if b_bm.verts:
+        created["objs"].append(cb.create_mesh_object("Discovered_Context_Buildings", b_bm, collection, material=pbr_kit.get_material("urban_massing")))
+    else:
+        b_bm.free()
+
+    # Helper to ribbonize 2D polylines into a BMesh at height z with width w
+    def _ribbon_bm(bm, pts, w, z):
+        for i in range(len(pts) - 1):
+            p0 = Vector((pts[i][0], pts[i][1], z))
+            p1 = Vector((pts[i + 1][0], pts[i + 1][1], z))
+            seg = p1 - p0
+            if seg.length < 0.5:
+                continue
+            perp = Vector((-seg.y, seg.x, 0.0)).normalized() * (w * 0.5)
+            v0 = bm.verts.new(p0 - perp)
+            v1 = bm.verts.new(p0 + perp)
+            v2 = bm.verts.new(p1 + perp)
+            v3 = bm.verts.new(p1 - perp)
+            try:
+                bm.faces.new((v0, v1, v2, v3))
+            except Exception:
+                pass
+
+    # 2. Ground Municipal Roads scaled by lane count
+    r_bm = bmesh.new()
+    for r in data.get("roads", [])[:300]:
+        pts = r.get("points", [])
+        lanes = max(2, int(r.get("lanes", 2)))
+        w = min(28.0, max(6.0, lanes * 3.5))
+        _ribbon_bm(r_bm, pts, w, 0.03)
+        created["roads"] += 1
+    if r_bm.verts:
+        created["objs"].append(cb.create_mesh_object("Discovered_Roads", r_bm, collection, material=pbr_kit.get_material("asphalt_road")))
+    else:
+        r_bm.free()
+
+    # 3. Elevated Bridges & Viaducts (deck + girder + piers!)
+    br_deck_bm = bmesh.new()
+    br_pier_bm = bmesh.new()
+    for br in data.get("bridges_viaducts", [])[:120]:
+        pts = br.get("points", [])
+        if len(pts) < 2:
+            continue
+        lanes = max(2, int(br.get("lanes", 2)))
+        layer = max(1, int(br.get("layer", 1)))
+        w = min(24.0, max(6.0, lanes * 3.5))
+        deck_z = min(14.0, 5.5 + (layer - 1) * 3.5)
+        _ribbon_bm(br_deck_bm, pts, w, deck_z)
+        # Drop grounded piers every ~30m
+        accum = 0.0
+        for i in range(len(pts) - 1):
+            a = Vector((pts[i][0], pts[i][1], 0.0))
+            b = Vector((pts[i + 1][0], pts[i + 1][1], 0.0))
+            seg = b - a
+            d = seg.length
+            accum += d
+            if accum >= 28.0 or i == 0:
+                mid = (a + b) * 0.5
+                yaw = math.atan2(seg.y, seg.x) if d > 0.1 else 0.0
+                ph = deck_z + 0.25
+                mat = Matrix.Translation((mid.x, mid.y, ph * 0.5 - 0.30)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Diagonal((1.4, w * 0.62, ph, 1.0))
+                bmesh.ops.create_cube(br_pier_bm, size=1.0, matrix=mat)
+                accum = 0.0
+        created["bridges_viaducts"] += 1
+    if br_deck_bm.verts:
+        created["objs"].append(cb.create_mesh_object("Discovered_Viaducts_Bridges_Deck", br_deck_bm, collection, material=pbr_kit.get_material("asphalt_road")))
+    else:
+        br_deck_bm.free()
+    if br_pier_bm.verts:
+        created["objs"].append(cb.create_mesh_object("Discovered_Viaducts_Bridges_Piers", br_pier_bm, collection, material=pbr_kit.get_material("concrete_arch")))
+    else:
+        br_pier_bm.free()
+
+    # 4. Discovered Waterways (both closed water polygons AND wide linear rivers/canals!)
+    w_bm = bmesh.new()
+    for w_item in data.get("waters", [])[:60]:
+        poly = w_item.get("polygon", [])
+        if len(poly) >= 3 and poly[0] == poly[-1]:
+            poly = poly[:-1]
+        if len(poly) >= 3:
+            try:
+                vs = [w_bm.verts.new((p[0], p[1], 0.06)) for p in poly]
+                w_bm.faces.new(vs)
+                created["waters"] += 1
+            except Exception:
+                pass
+        else:
+            pts = w_item.get("points", [])
+            est_w = max(12.0, float(w_item.get("est_width_m", 36.0)))
+            if len(pts) >= 2:
+                _ribbon_bm(w_bm, pts, est_w, 0.06)
+                created["waters"] += 1
+    if w_bm.verts:
+        created["objs"].append(cb.create_mesh_object("Discovered_Waterways_Rivers", w_bm, collection, material=pbr_kit.get_material("water_reflect")))
+    else:
+        w_bm.free()
+
+    # 5. Discovered Parks, Gardens & Civic Plazas
+    park_bm = bmesh.new()
+    plaza_bm = bmesh.new()
+    tree_pts = []
+    rng = random.Random(77)
+    for pk in data.get("parks_plazas", [])[:80]:
+        poly = pk.get("polygon", [])
+        if len(poly) >= 3 and poly[0] == poly[-1]:
+            poly = poly[:-1]
+        if len(poly) < 3:
+            continue
+        is_plaza = pk.get("type") in ("plaza", "square")
+        target_bm = plaza_bm if is_plaza else park_bm
+        z_h = 0.09 if is_plaza else 0.07
+        try:
+            vs = [target_bm.verts.new((p[0], p[1], z_h)) for p in poly]
+            target_bm.faces.new(vs)
+            created["parks_plazas"] += 1
+            if add_park_trees and not is_plaza:
+                cx_p, cy_p = pk.get("center", (0.0, 0.0))
+                if exclude_hero_radius <= 0.0 or math.hypot(cx_p, cy_p) >= exclude_hero_radius * 0.8:
+                    for p in poly[::max(1, len(poly) // 4)][:4]:
+                        tx = p[0] * 0.65 + cx_p * 0.35 + rng.uniform(-3.0, 3.0)
+                        ty = p[1] * 0.65 + cy_p * 0.35 + rng.uniform(-3.0, 3.0)
+                        tree_pts.append((tx, ty, z_h))
+        except Exception:
+            continue
+    if park_bm.verts:
+        created["objs"].append(cb.create_mesh_object("Discovered_Parks_Green", park_bm, collection, material=pbr_kit.get_material("grass_turf")))
+    else:
+        park_bm.free()
+    if plaza_bm.verts:
+        created["objs"].append(cb.create_mesh_object("Discovered_Plazas", plaza_bm, collection, material=pbr_kit.get_material("plaza_granite")))
+    else:
+        plaza_bm.free()
+    if tree_pts:
+        created["objs"].extend(build_instanced_trees(tree_pts[:160], style="deciduous", collection="04_Props"))
+
+    # 6. Discovered Railways / Tram Lines
+    rail_bm = bmesh.new()
+    for rw in data.get("railways", [])[:100]:
+        pts = rw.get("points", [])
+        if len(pts) >= 2:
+            _ribbon_bm(rail_bm, pts, 4.2, 0.08)
+            created["railways"] += 1
+    if rail_bm.verts:
+        created["objs"].append(cb.create_mesh_object("Discovered_Railways_Tracks", rail_bm, collection, material=pbr_kit.get_material("ballast_gravel")))
+    else:
+        rail_bm.free()
+
+    return created
+
+

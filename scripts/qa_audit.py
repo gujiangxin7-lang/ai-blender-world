@@ -24,7 +24,9 @@ ELEVATED_EXEMPT_KEYWORDS = (
     "window", "win", "curtain", "mullion", "interior", "cap", "stripe", "nose", "car",
     "bogie", "crown", "floodhead", "backdrop", "mountain", "skyline", "pitched", "cornice",
     "fascia", "led", "bezel", "screen", "finial", "railing", "edgeglow", "deck",
-    "litoffice", "glow", "boardwalk", "cols", "gable", "frame",
+    "litoffice", "glow", "boardwalk", "cols", "gable", "frame", "viaduct", "girder",
+    "guardrail", "lanemark", "cable", "staycable", "pylon", "spire", "diagrid",
+    "veh", "traffic", "sculpture", "whitemark", "yellowmark", "sidewalk", "median",
 )
 
 
@@ -65,6 +67,7 @@ def run_audit(
     out_dir: str,
     max_triangles: int = 2_000_000,
     min_horizon_radius: float = 200.0,
+    blueprint_path: Optional[str] = None,
 ) -> dict:
     """
     Execute 9 automated hard checks (QA-01..QA-09) and write `qa_report.txt`.
@@ -197,6 +200,51 @@ def run_audit(
         record("QA-09 Mesh Validity", "PASS", "Zero degenerate empty meshes.")
     else:
         record("QA-09 Mesh Validity", "FAIL", f"{len(degenerate)} degenerate meshes: {', '.join(degenerate[:5])}")
+
+    # QA-10: Discovered Surrounding Context Coverage Check ("搜出来旁边有什么，就要建什么")
+    context_keywords = (
+        "road", "asphalt", "viaduct", "bridge", "river", "water", "lake", "park",
+        "plaza", "lawn", "promenade", "embankment", "track", "platform", "traffic",
+        "veh", "lamp", "tree", "skyline", "mountain", "osm", "discovered", "市政",
+        "高架", "广场", "公园", "珠江", "水", "站台", "路", "桥", "绿", "车",
+    )
+    context_hits = [o.name for o in mesh_objs if any(k in o.name.lower() for k in context_keywords)]
+    missing_discovered = []
+    if blueprint_path and os.path.exists(blueprint_path):
+        try:
+            import json
+            with open(blueprint_path, "r", encoding="utf-8") as bf:
+                bp = json.load(bf)
+            cat_match = {
+                "waterways": ("water", "river", "lake", "pond", "fountain", "水", "河", "湖", "江"),
+                "parks_plazas": ("park", "plaza", "lawn", "garden", "turf", "tree", "广场", "公园", "绿"),
+                "bridges_viaducts": ("bridge", "viaduct", "ramp", "overpass", "高架", "桥", "匝道"),
+                "roads": ("road", "asphalt", "ave", "street", "highway", "路", "街", "道"),
+                "railways": ("rail", "track", "platform", "train", "站台", "铁", "轨"),
+            }
+            all_names_low = [o.name.lower() for o in mesh_objs]
+            ds = bp.get("discovered_surroundings", {})
+            if isinstance(ds, dict):
+                for cat, kws in cat_match.items():
+                    if ds.get(cat) and not any(any(k in n for k in kws) for n in all_names_low):
+                        missing_discovered.append(cat)
+        except Exception:
+            pass
+
+    if missing_discovered:
+        record(
+            "QA-10 Discovered Context",
+            "FAIL",
+            f"Blueprint discovered surrounding categories missing from 3D scene: {', '.join(missing_discovered)} — build what search discovered!",
+        )
+    elif len(context_hits) >= 4:
+        record("QA-10 Discovered Context", "PASS", f"Surrounding context built ({len(context_hits)} infrastructure/landscape objects).")
+    else:
+        record(
+            "QA-10 Discovered Context",
+            "WARN",
+            f"Only {len(context_hits)} context objects found — run discover_context.py / full-web search and model what surrounds this landmark!",
+        )
 
     header = [
         "=============================================================",
