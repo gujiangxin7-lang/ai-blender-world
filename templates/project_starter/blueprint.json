@@ -14,6 +14,16 @@
     "backdrop_type": "both",
     "backdrop_height_m": 135.0
   },
+  "discovered_surroundings": {
+    "discovery_sources": ["scripts/discover_context.py (OSM)", "Douyin/Xiaohongshu/Bilibili/Baidu/Google aerial & map research"],
+    "waterways": ["Station front plaza reflecting pool"],
+    "parks_plazas": ["Station front square garden & fountain plaza"],
+    "bridges_viaducts": ["2F drop-off viaduct & East/West approach ramps"],
+    "roads": ["East/West feeder avenues & South arterial ring road"],
+    "railways": ["3 platforms 7 tracks HSR rail yard & CR400 trains"],
+    "nearby_landmarks": ["Surrounding district buildings & distant mountain ridge"],
+    "other_local_features": []
+  },
   "hero_structures": [
     {
       "id": "main_hall",
