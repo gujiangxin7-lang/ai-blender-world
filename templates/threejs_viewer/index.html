@@ -1,1 +1,436 @@
-# placeholder
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ai-blender-world · Three.js 3D 实景漫游与天气控制台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0c1018; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #eef2f7; }
+    #canvas-host { width: 100%; height: 100%; }
+
+    .glass {
+      background: rgba(14, 18, 28, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    }
+
+    #hud-top {
+      position: fixed; top: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10;
+    }
+    .badge { pointer-events: auto; padding: 10px 14px; font-size: 13px; line-height: 1.5; }
+    .badge strong { color: #ffd180; font-weight: 600; }
+    .perf { text-align: right; font-variant-numeric: tabular-nums; }
+    .perf .fps-big { font-size: 20px; font-weight: 700; color: #7ce38b; }
+
+    #weather-panel {
+      position: fixed; top: 92px; left: 16px; width: 276px;
+      padding: 16px; z-index: 12; transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    #weather-panel.hidden { transform: translateX(-310px); opacity: 0; pointer-events: none; }
+    .panel-title { font-size: 14px; font-weight: 600; letter-spacing: 0.04em; margin-bottom: 4px; }
+    .panel-sub { font-size: 11px; color: #94a3b8; letter-spacing: 0.12em; margin-bottom: 12px; }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 14px; }
+    .preset-btn {
+      padding: 7px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05); color: #e2e8f0; font-size: 12px;
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .preset-btn:hover { background: rgba(255,255,255,0.14); }
+    .preset-btn.active { background: rgba(245, 166, 35, 0.24); border-color: #f5a623; color: #ffe3ad; }
+
+    .ctrl-row { margin-bottom: 10px; }
+    .ctrl-label { display: flex; justify-content: space-between; font-size: 12px; color: #cbd5e1; margin-bottom: 4px; }
+    input[type="range"] { width: 100%; accent-color: #f5a623; cursor: pointer; }
+
+    .action-row { display: flex; gap: 8px; margin-top: 10px; }
+    .action-btn {
+      flex: 1; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(59, 130, 246, 0.22); color: #fff; font-size: 12px; cursor: pointer;
+    }
+    .action-btn.active { background: rgba(16, 185, 129, 0.34); border-color: #34d399; }
+
+    #hud-bottom {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      padding: 8px 16px; font-size: 12px; color: #cbd5e1; z-index: 10; white-space: nowrap;
+    }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; background: rgba(10, 14, 22, 0.92); z-index: 50; gap: 12px;
+    }
+    #loading.done { display: none; }
+    .spinner { width: 34px; height: 34px; border: 3px solid rgba(255,255,255,0.15); border-top-color: #f5a623; border-radius: 50%; animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-host"></div>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <div id="load-msg">正在加载 scene.glb ...</div>
+    <div style="font-size:12px;color:#94a3b8;">也可直接拖拽任意 .glb 文件到页面预览</div>
+  </div>
+
+  <div id="hud-top">
+    <div class="glass badge">
+      <strong>ai-blender-world</strong> · 实时 3D 漫游<br />
+      <span id="scene-stats" style="color:#94a3b8;">等待模型加载...</span>
+    </div>
+    <div class="glass badge perf">
+      <div class="fps-big" id="fps-val">-- fps</div>
+      <div id="ms-val" style="color:#94a3b8;font-size:11px;">每帧耗时 -- ms</div>
+    </div>
+  </div>
+
+  <aside id="weather-panel" class="glass">
+    <div class="panel-title">环境控制台</div>
+    <div class="panel-sub">WEATHER · SKY · LIGHT</div>
+    <div class="preset-grid" id="preset-grid"></div>
+
+    <div class="ctrl-row">
+      <div class="ctrl-label"><span>粒子密度 (雪/雨)</span><span id="val-particles">55%</span></div>
+      <input id="sl-particles" type="range" min="0" max="100" value="55" />
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label"><span>大气雾气</span><span id="val-fog">25%</span></div>
+      <input id="sl-fog" type="range" min="0" max="100" value="25" />
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-label"><span>画面曝光</span><span id="val-exp">1.05</span></div>
+      <input id="sl-exp" type="range" min="40" max="200" value="105" />
+    </div>
+
+    <div class="action-row">
+      <button id="btn-tour" class="action-btn">电影巡游 (T)</button>
+      <button id="btn-reset" class="action-btn">重置视角 (R)</button>
+    </div>
+  </aside>
+
+  <div id="hud-bottom" class="glass">
+    鼠标左键旋转 · 滚轮缩放 · <strong>W/A/S/D</strong> 步行漫游 · <strong>E/Q</strong> 升降 · <strong>P</strong> 显隐控制台 · <strong>T</strong> 电影巡游
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const PRESETS = {
+      snow_sunset: { label: '雪后夕阳', skyTop: 0x26395e, skyBot: 0xe38a52, fog: 0xd99b72, fogNear: 120, fogFar: 680, sunCol: 0xffb36b, sunInt: 3.0, sunPos: [160, 48, 120], hemiSky: 0x99b8e6, hemiGnd: 0x6b5c55, hemiInt: 1.0, exp: 1.05, weather: 'snow', pRatio: 0.45 },
+      golden_hour: { label: '金色时刻', skyTop: 0x243b6b, skyBot: 0xf08c42, fog: 0xe09b63, fogNear: 140, fogFar: 750, sunCol: 0xffa652, sunInt: 3.4, sunPos: [180, 42, 95], hemiSky: 0x9cb4db, hemiGnd: 0x5c4738, hemiInt: 0.95, exp: 1.08, weather: 'none', pRatio: 0 },
+      clear_day:   { label: '晴空正午', skyTop: 0x3b82d6, skyBot: 0xbde0ff, fog: 0xcbe3fa, fogNear: 200, fogFar: 950, sunCol: 0xfff7e8, sunInt: 3.2, sunPos: [120, 190, 110], hemiSky: 0xcce4ff, hemiGnd: 0x666a6e, hemiInt: 1.15, exp: 1.00, weather: 'none', pRatio: 0 },
+      pink_dusk:   { label: '粉色梦境', skyTop: 0x2c2254, skyBot: 0xe87ea1, fog: 0xc97b9a, fogNear: 120, fogFar: 640, sunCol: 0xff92a8, sunInt: 2.2, sunPos: [190, 24, 80], hemiSky: 0xd69ec4, hemiGnd: 0x3d3047, hemiInt: 0.95, exp: 1.15, weather: 'none', pRatio: 0 },
+      light_rain:  { label: '细雨傍晚', skyTop: 0x1c2536, skyBot: 0x526075, fog: 0x485569, fogNear: 90, fogFar: 480, sunCol: 0xaac0e0, sunInt: 1.4, sunPos: [90, 65, 130], hemiSky: 0x7a8ca8, hemiGnd: 0x29303b, hemiInt: 0.9, exp: 1.05, weather: 'rain', pRatio: 0.65 },
+      rainy_night: { label: '霓虹雨夜', skyTop: 0x050914, skyBot: 0x16223b, fog: 0x0f182b, fogNear: 75, fogFar: 430, sunCol: 0x5b7fd4, sunInt: 0.75, sunPos: [-110, 90, 120], hemiSky: 0x2d4375, hemiGnd: 0x151924, hemiInt: 0.75, exp: 1.25, weather: 'rain', pRatio: 0.85 },
+      heavy_snow:  { label: '鹅毛大雪', skyTop: 0x4c5d75, skyBot: 0xb6c4d6, fog: 0x9baabd, fogNear: 70, fogFar: 410, sunCol: 0xdce8ff, sunInt: 1.8, sunPos: [100, 95, 100], hemiSky: 0xcbd9eb, hemiGnd: 0x7e8794, hemiInt: 1.15, exp: 1.02, weather: 'snow', pRatio: 1.0 },
+      aurora_night:{ label: '极光之夜', skyTop: 0x041721, skyBot: 0x124d47, fog: 0x0b2a30, fogNear: 95, fogFar: 540, sunCol: 0x5df2c8, sunInt: 1.1, sunPos: [-90, 110, -140], hemiSky: 0x3ad6ab, hemiGnd: 0x111a26, hemiInt: 0.85, exp: 1.22, weather: 'snow', pRatio: 0.35 },
+    };
+
+    const host = document.getElementById('canvas-host');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xd99b72, 120, 680);
+
+    // Three.js Rule #1: Environment Lighting via PMREM (prevents black PBR metals!)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.65;
+
+    // Gradient sky dome
+    const skyGeo = new THREE.SphereGeometry(1400, 32, 20);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x26395e) },
+        bottomColor: { value: new THREE.Color(0xe38a52) },
+      },
+      vertexShader: `varying vec3 vWorldPos; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform vec3 topColor; uniform vec3 bottomColor; varying vec3 vWorldPos; void main(){ float h = normalize(vWorldPos).y; float t = clamp(pow(max(h, 0.0), 0.55), 0.0, 1.0); gl_FragColor = vec4(mix(bottomColor, topColor, t), 1.0); }`,
+    });
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+    const hemiLight = new THREE.HemisphereLight(0x99b8e6, 0x6b5c55, 1.0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffb36b, 3.0);
+    sunLight.position.set(160, 48, 120);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 700;
+    const d = 180;
+    Object.assign(sunLight.shadow.camera, { left: -d, right: d, top: d, bottom: -d });
+    sunLight.shadow.bias = -0.0004;
+    scene.add(sunLight);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 2400);
+    camera.position.set(120, 62, 155);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.target.set(0, 12, 0);
+
+    // Lightweight GPU weather particles (Snow / Rain)
+    const MAX_P = 3200;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(MAX_P * 3);
+    for (let i = 0; i < MAX_P; i++) {
+      pPos[i * 3] = (Math.random() - 0.5) * 320;
+      pPos[i * 3 + 1] = Math.random() * 110;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 320;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.75, transparent: true, opacity: 0.8, depthWrite: false });
+    const particleSys = new THREE.Points(pGeo, pMat);
+    scene.add(particleSys);
+
+    let activeWeatherType = 'snow';
+    let currentPresetKey = 'snow_sunset';
+    let tourActive = false;
+    let tourAngle = 0;
+    let defaultCamPos = new THREE.Vector3(120, 62, 155);
+    let defaultTarget = new THREE.Vector3(0, 12, 0);
+
+    function applyPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      currentPresetKey = key;
+      activeWeatherType = p.weather;
+      skyMat.uniforms.topColor.value.setHex(p.skyTop);
+      skyMat.uniforms.bottomColor.value.setHex(p.skyBot);
+      scene.fog.color.setHex(p.fog);
+      scene.fog.near = p.fogNear;
+      scene.fog.far = p.fogFar;
+      sunLight.color.setHex(p.sunCol);
+      sunLight.intensity = p.sunInt;
+      sunLight.position.set(...p.sunPos);
+      hemiLight.color.setHex(p.hemiSky);
+      hemiLight.groundColor.setHex(p.hemiGnd);
+      hemiLight.intensity = p.hemiInt;
+      renderer.toneMappingExposure = p.exp;
+      document.getElementById('sl-exp').value = Math.round(p.exp * 100);
+      document.getElementById('val-exp').textContent = p.exp.toFixed(2);
+
+      const pct = Math.round(p.pRatio * 100);
+      document.getElementById('sl-particles').value = pct;
+      document.getElementById('val-particles').textContent = pct + '%';
+      pGeo.setDrawRange(0, Math.floor(MAX_P * p.pRatio));
+      pMat.size = p.weather === 'rain' ? 0.38 : 0.82;
+      pMat.color.setHex(p.weather === 'rain' ? 0xaad4ff : 0xffffff);
+
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.key === key));
+    }
+
+    // Build preset buttons
+    const grid = document.getElementById('preset-grid');
+    Object.entries(PRESETS).forEach(([k, v]) => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-btn';
+      btn.dataset.key = k;
+      btn.textContent = v.label;
+      btn.onclick = () => applyPreset(k);
+      grid.appendChild(btn);
+    });
+    applyPreset('snow_sunset');
+
+    // Sliders & Buttons
+    document.getElementById('sl-particles').oninput = (e) => {
+      const v = Number(e.target.value);
+      document.getElementById('val-particles').textContent = v + '%';
+      pGeo.setDrawRange(0, Math.floor(MAX_P * (v / 100)));
+    };
+    document.getElementById('sl-fog').oninput = (e) => {
+      const v = Number(e.target.value);
+      document.getElementById('val-fog').textContent = v + '%';
+      scene.fog.far = 1100 - v * 8.2;
+      scene.fog.near = Math.max(25, 220 - v * 1.7);
+    };
+    document.getElementById('sl-exp').oninput = (e) => {
+      const v = Number(e.target.value) / 100;
+      document.getElementById('val-exp').textContent = v.toFixed(2);
+      renderer.toneMappingExposure = v;
+    };
+    document.getElementById('btn-tour').onclick = () => {
+      tourActive = !tourActive;
+      document.getElementById('btn-tour').classList.toggle('active', tourActive);
+    };
+    document.getElementById('btn-reset').onclick = () => {
+      tourActive = false;
+      document.getElementById('btn-tour').classList.remove('active');
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultTarget);
+      controls.update();
+    };
+
+    // GLB Loading
+    const loader = new GLTFLoader();
+    let loadedRoot = null;
+
+    function mountGLB(gltf) {
+      if (loadedRoot) scene.remove(loadedRoot);
+      loadedRoot = gltf.scene;
+      let meshCount = 0;
+      let triCount = 0;
+      loadedRoot.traverse((obj) => {
+        if (obj.isMesh) {
+          meshCount++;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          if (obj.geometry.index) triCount += obj.geometry.index.count / 3;
+          else if (obj.geometry.attributes.position) triCount += obj.geometry.attributes.position.count / 3;
+        }
+      });
+      scene.add(loadedRoot);
+
+      // Auto-frame hero center gently
+      const box = new THREE.Box3().setFromObject(loadedRoot);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const radius = Math.min(220, Math.max(45, size.length() * 0.28));
+      defaultTarget.set(center.x, Math.max(8, size.y * 0.14), center.z);
+      defaultCamPos.set(center.x + radius * 0.65, Math.max(26, radius * 0.36), center.z + radius * 0.85);
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultTarget);
+      controls.update();
+
+      document.getElementById('scene-stats').textContent = `${meshCount} 个网格 · 约 ${Math.round(triCount).toLocaleString()} 三角面`;
+      document.getElementById('loading').classList.add('done');
+    }
+
+    loader.load(
+      './scene.glb',
+      mountGLB,
+      (xhr) => {
+        if (xhr.total) document.getElementById('load-msg').textContent = `加载 scene.glb (${Math.round((xhr.loaded / xhr.total) * 100)}%)`;
+      },
+      () => {
+        document.getElementById('load-msg').textContent = '未检测到同目录 scene.glb — 请通过本地服务器打开，或直接拖入 .glb 文件';
+      }
+    );
+
+    // Drag & drop any GLB file
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (!file || !file.name.toLowerCase().endsWith('.glb')) return;
+      document.getElementById('loading').classList.remove('done');
+      document.getElementById('load-msg').textContent = `正在载入 ${file.name} ...`;
+      const url = URL.createObjectURL(file);
+      loader.load(url, (gltf) => { mountGLB(gltf); URL.revokeObjectURL(url); });
+    });
+
+    // Keyboard WASD + E/Q walkthrough + P/T/R shortcuts
+    const keys = new Set();
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      keys.add(k);
+      if (k === 'p') document.getElementById('weather-panel').classList.toggle('hidden');
+      if (k === 't') document.getElementById('btn-tour').click();
+      if (k === 'r') document.getElementById('btn-reset').click();
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Main loop + FPS monitor
+    const clock = new THREE.Clock();
+    const fwd = new THREE.Vector3();
+    const right = new THREE.Vector3();
+    let fpsAcc = 0, fpsFrames = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.08, clock.getDelta());
+
+      // WASD free movement
+      const speed = (keys.has('shift') ? 68 : 26) * dt;
+      if (keys.has('w') || keys.has('s') || keys.has('a') || keys.has('d') || keys.has('e') || keys.has('q')) {
+        tourActive = false;
+        camera.getWorldDirection(fwd);
+        fwd.y = 0; fwd.normalize();
+        right.crossVectors(fwd, camera.up).normalize();
+        const move = new THREE.Vector3();
+        if (keys.has('w')) move.addScaledVector(fwd, speed);
+        if (keys.has('s')) move.addScaledVector(fwd, -speed);
+        if (keys.has('d')) move.addScaledVector(right, speed);
+        if (keys.has('a')) move.addScaledVector(right, -speed);
+        if (keys.has('e')) move.y += speed * 0.7;
+        if (keys.has('q')) move.y -= speed * 0.7;
+        camera.position.add(move);
+        controls.target.add(move);
+      }
+
+      if (tourActive) {
+        tourAngle += dt * 0.14;
+        const r = defaultCamPos.distanceTo(defaultTarget);
+        camera.position.x = defaultTarget.x + Math.cos(tourAngle) * r;
+        camera.position.z = defaultTarget.z + Math.sin(tourAngle) * r;
+        camera.position.y = defaultTarget.y + 34 + Math.sin(tourAngle * 2.0) * 14;
+      }
+
+      // Animate snow/rain particles
+      if (activeWeatherType !== 'none') {
+        const arr = pGeo.attributes.position.array;
+        const fallSpeed = activeWeatherType === 'rain' ? 62 * dt : 7.5 * dt;
+        const driftX = activeWeatherType === 'rain' ? 4 * dt : 2.2 * dt;
+        for (let i = 0; i < MAX_P; i++) {
+          arr[i * 3] += driftX;
+          arr[i * 3 + 1] -= fallSpeed;
+          if (arr[i * 3 + 1] < 0) {
+            arr[i * 3 + 1] = 105;
+            arr[i * 3] = (Math.random() - 0.5) * 320;
+          }
+        }
+        pGeo.attributes.position.needsUpdate = true;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      // FPS HUD
+      fpsAcc += dt; fpsFrames++;
+      if (fpsAcc >= 0.4) {
+        const fps = Math.round(fpsFrames / fpsAcc);
+        const ms = ((fpsAcc / fpsFrames) * 1000).toFixed(1);
+        document.getElementById('fps-val').textContent = `${fps} fps`;
+        document.getElementById('ms-val').textContent = `每帧耗时 ${ms} ms`;
+        fpsAcc = 0; fpsFrames = 0;
+      }
+    }
+    animate();
+  </script>
+</body>
+</html>
