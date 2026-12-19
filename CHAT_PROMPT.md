@@ -35,7 +35,7 @@
 - 模块 5（材质与物理天气）：输出 `_05_weather_light.py`，调用 `pbr_kit` 与 `weather_kit` 应用指定天气（支持 clear_day / golden_hour / pink_dusk / light_rain_dusk / rainy_night / snow_sunset / heavy_snow / morning_mist，并可选时间轴第 1~4 帧一键切换 4 种天气）。
 - 模块 6（自动体检 & 视觉返修）：输出 `_06_cameras_qa.py`，布置英雄机位并调用 `qa_audit` 输出体检报告 `qa_report.txt` 和多视角渲染图。
 - 模块 7（可选 — Three.js 网页导出）：如果我要做网页 3D 漫游，输出 `_07_export_glb.py`，严格执行米制+Apply缩放旋转、Principled BSDF 合规化、清除杂散灯光相机、-Z向前/+Y向上导出 `.glb`，并配套 `templates/threejs_viewer/index.html`。
-- 模块 8（可选 — 一键宣传视频生成模式）：建模完成后只要我说“做一下这个宣传视频”，就调用 `scripts/promo_video.py`（支持 16:9 横屏与 9:16 抖音竖屏），自动生成【远景白模快速生长 2~3 秒 → 镜头推拉并扫光上色 → 电影级彩色实景巡游】的 `out/promo_video.mp4` 成片和可编辑动画工程 `out/promo_animated.blend`。
+- 模块 8（可选 — 导演级宣传片生成模式）：建模完成后只要我说“做一下这个宣传视频”，请以**独立电影导演审美**设计镜头（绝不死板套局促视角），调用 `scripts/promo_video.py`（支持 16:9 横屏与 9:16 抖音竖屏）并可按建筑特点传入专属 `custom_shots`：按【高空无人机全局俯瞰快速白模生长（约 2.6 秒）→ 0.8 秒干脆利落瞬间扫光上色 → 电影级快切特写镜头（低角度立面推镜 + 标志细节 50mm 长焦特写）→ 高空全局全景拉升收尾】输出 `out/promo_video.mp4` 与可编辑工程 `out/promo_animated.blend`。
 
 【返修协议 — 当我发回体检报告或截图时】
 每次修改必须严格按“四件事”回复后再给改动代码：

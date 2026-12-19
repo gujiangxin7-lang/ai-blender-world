@@ -111,16 +111,16 @@ Read only the reference files needed for the current module (progressive disclos
      - Disable exporting lights & cameras (lighting, HDR environment, weather console, and WASD/Orbit controls live in Three.js)
   2. Copy [templates/threejs_viewer/index.html](./templates/threejs_viewer/index.html) alongside the exported `scene.glb`, providing instant `GLTFLoader` + PMREM lighting + `MeshStandardMaterial` + WASD/Orbit navigation + interactive Weather/Sky/Light console + cinematic tour button.
 
-### Module 8 *(Optional)* — One-Click Promo Showreel Video Mode (`_08_promo_video.py` / `scripts/promo_video.py`)
+### Module 8 *(Optional)* — Director's Cut Promo Video Mode (`_08_promo_video.py` / `scripts/promo_video.py`)
 - **Read:** [references/10_promo_video_mode.md](./references/10_promo_video_mode.md)
-- **When triggered:** After modeling completes, whenever the user says *"做一下这个宣传视频"* / *"生成白模变实景的宣传片"* / *"出一条发抖音或B站的展示视频"*.
-- **Actions:**
-  1. Run `blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_video.mp4` (add `--ratio 9:16` for Douyin/Xiaohongshu vertical video, or `--draft` for a 15-second fast preview).
-  2. Automatically builds and renders a cinema-grade **3-Act Promo Showreel**:
-     - **Act 1 (`0.0–2.8 s`)**: Wide aerial establishing view with **white-clay + subtle wireframe rapid build-up** (4 staggered construction waves replaying the modeling progression).
-     - **Act 2 (`2.8–3.9 s`)**: Smooth **dolly push-in & swoop** synchronized with a **luminous diagonal Clay → Full-Color PBR + Weather Lighting wipe**.
-     - **Act 3 (`3.9–10.0 s`)**: Continuous cinematic camera tour gliding past the colored hero facade, reflections, and signature details into a grand pull-back finale.
-  3. Inspect the 3 auto-exported keyframe checks in `out/promo_keyframes/` (`act1_clay_buildup.png`, `act2_color_wipe.png`, `act3_color_hero.png`) and deliver both `out/promo_video.mp4` and editable `out/promo_animated.blend`.
+- **When triggered:** After modeling completes, whenever the user says *"做一下这个宣传视频"* / *"拍一条展示视频"* / *"生成宣传片"*.
+- **Director's Aesthetic Autonomy:** Do NOT copy cramped single-angle templates. Direct every film with **independent cinematic judgment**: open high like a drone so viewers see the entire world first, ignite full color crisply, then alternate sharp hero/detail close-ups with grand full-world panoramas tailored to THIS landmark's signature strengths.
+- **Default 4-Act Drone-First Flow (Golden Default `15s`, plus `--preset short_15s | showcase_20s | tour_30s`):**
+  1. **Act 1 (`0.0–3.0 s`)**: **High-altitude drone full-world overview** while the white-clay + wireframe scene rapidly builds up in 4 waves (`01_Site` → Backdrop → `03_Hero` → `04_Props`).
+  2. **Act 2 (`3.0–3.8 s`)**: **Snappy 0.8s rapid color & weather ignition** sweeping cleanly across the entire scene.
+  3. **Act 3 (`3.8–11.0 s`)**: **3 crisp editorial close-up cuts** — monumental facade/signage push-in (`34–40mm`), tight signature detail glide (`46–50mm` tele), and human eye-level plaza/reflection reveal (`26–30mm`), customizable via `custom_shots`.
+  4. **Act 4 (`11.0–15.0 s`)**: **Grand high-altitude drone pull-back & rise finale** revealing the full colored world.
+- **Run & Verify:** Execute `blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_video.mp4` (supports `--ratio 9:16`, `--draft`, `--res 1920x1080`), inspect all 4 act keyframes in `out/promo_keyframes/`, and deliver `out/promo_video.mp4` + editable `out/promo_animated.blend`.
 
 ---
 
