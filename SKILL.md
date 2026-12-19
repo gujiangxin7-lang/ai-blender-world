@@ -7,15 +7,15 @@ description: >-
   or any real OpenStreetMap neighborhood — using automatic cross-platform reference research
   (Douyin, Xiaohongshu, Bilibili, Baidu, Google, OSM), 8 physical weather/lighting presets,
   automated geometry & visual QA, optional Three.js GLB walkable web export, and a one-click
-  3-Act Promo Video generator (wide white-clay build-up -> dolly push-in & color reveal ->
-  cinematic showcase tour). Engineered for cross-model parity across Codex, Claude Code,
+  3-Act / 4-Act Promo Video generator (high-altitude drone clay build-up -> rapid color sweep ->
+  director's cut close-ups or one-take flyby -> grand aerial finale). Engineered for cross-model parity across Codex, Claude Code,
   Antigravity, DeepSeek, and Doubao. Use whenever the user asks to model ANY real-world place
   in Blender, render weather/atmosphere stills, export Three.js GLB, or generate a 3D promo video.
 ---
 
 # ai-blender-world — Real-World 3D Architectural & Landscape Modeling Skill
 
-**Core Promise:** Any user, on any model (Codex, Claude Code, Antigravity, DeepSeek, Doubao), gives one natural-language request (e.g., *"建一座秦皇岛茂业天地 / 太原晋阳湖 / 长治东站，指定天气和具体特征"*) and moves step-by-step through an **8-module pipeline** to produce a grounded `.blend` world, multi-weather renders, an optional walkable Three.js `.glb` web scene, and an optional **one-click 3D Promo Showreel MP4** (white-clay build-up → push-in color reveal → cinematic tour).
+**Core Promise:** Any user, on any model (Codex, Claude Code, Antigravity, DeepSeek, Doubao), gives one natural-language request (e.g., *"建一座秦皇岛茂业天地 / 太原晋阳湖 / 长治东站，指定天气和具体特征"*) and moves step-by-step through an **8-module pipeline** to produce a grounded `.blend` world, multi-weather renders, an optional walkable Three.js `.glb` web scene, and an optional **one-click Director's Cut 4-Act Promo Video MP4** (high-altitude drone clay build-up → rapid color sweep → close-up cuts or one-take drone flyby → aerial finale).
 
 > **Why this skill closes the gap between weaker models and frontier models:**
 > Weaker models fail at 3D modeling mostly because they (1) guess coordinates without a metric plan, (2) hallucinate deprecated Blender `bpy` APIs, (3) write one giant fragile script, and (4) never verify geometry or renders. This skill eliminates all four failures by enforcing a **Metric Blueprint first**, offloading fragile geometry/materials/weather to **tested Python builders in `scripts/`**, splitting work into **short modular files**, and gating completion behind **automated geometry audit + visual before/after QA**.
@@ -29,7 +29,7 @@ Detect your runtime environment before starting:
 | Mode | Runtime | How You Execute |
 | :--- | :--- | :--- |
 | **Mode A: Agentic Local** | Codex, Claude Code, Antigravity, Cursor, DeepSeek Harness (has file + shell tools, and local Blender CLI or Blender MCP) | Copy `templates/project_starter/` into a new workspace folder, write `blueprint.json` + modular stage scripts importing `scripts/*.py`, execute Blender headlessly (`blender -b --python build_all.py`) or via Blender MCP, run `qa_audit.py`, inspect rendered PNGs, self-repair until all gates pass. |
-| **Mode B: Chat-Only / Copy-Paste** | Doubao Web/App, DeepSeek Web Chat, or any chat without local shell/Blender access | Follow the exact same 7 modules turn-by-turn. Never dump one 800-line raw script. Output: (1) `blueprint.json` first, 2. `01_site.py` (starter filename `_01_site.py`) ~ `_07_export_glb.py`: short modular stage scripts that import `scripts/*.py` from this repo (or obey `references/07_bpy_4x_5x_guardrails.md` if standalone), (3) exact one-line run command + ask user to paste back `qa_report.txt` and preview images for targeted fixes. For ultra-compact chat pasting, users can also start from [CHAT_PROMPT.md](./CHAT_PROMPT.md). |
+| **Mode B: Chat-Only / Copy-Paste** | Doubao Web/App, DeepSeek Web Chat, or any chat without local shell/Blender access | Follow the exact same 8 modules turn-by-turn. Never dump one 800-line raw script. Output: (1) `blueprint.json` first, (2) `_01_site.py` ~ `_08_promo_video.py`: short modular stage scripts that import `scripts/*.py` from this repo (or obey `references/07_bpy_4x_5x_guardrails.md` if standalone), (3) exact one-line run command + ask user to paste back `qa_report.txt` and preview images for targeted fixes. For ultra-compact chat pasting, users can also start from [CHAT_PROMPT.md](./CHAT_PROMPT.md). |
 
 ---
 

@@ -98,7 +98,7 @@ ai-blender-world/
 ├── CHAT_PROMPT.md                     # 豆包 / DeepSeek 网页端专用精简提示词包
 ├── README.md                          # 使用说明与接入指南
 ├── LICENSE                            # MIT License
-├── references/                        # 按需加载的分模块专业指南（共 8 篇）
+├── references/                        # 按需加载的分模块专业指南（共 10 篇）
 │   ├── 01_research_and_blueprint.md   # 实景调研、OSM/卫星图校界、真实尺寸蓝图规范
 │   ├── 02_archetype_hsr_station.md    # 高铁站与铁路枢纽建筑参数与结构规范
 │   ├── 03_archetype_campus.md         # 高校/中小学校园规划与建筑模块规范
