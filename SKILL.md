@@ -115,12 +115,11 @@ Read only the reference files needed for the current module (progressive disclos
 - **Read:** [references/10_promo_video_mode.md](./references/10_promo_video_mode.md)
 - **When triggered:** After modeling completes, whenever the user says *"做一下这个宣传视频"* / *"拍一条展示视频"* / *"生成宣传片"*.
 - **Director's Aesthetic Autonomy:** Do NOT copy cramped single-angle templates. Direct every film with **independent cinematic judgment**: open high like a drone so viewers see the entire world first, ignite full color crisply, then alternate sharp hero/detail close-ups with grand full-world panoramas tailored to THIS landmark's signature strengths.
-- **Default 4-Act Drone-First Flow (Golden Default `15s`, plus `--preset short_15s | showcase_20s | tour_30s`):**
-  1. **Act 1 (`0.0–3.0 s`)**: **High-altitude drone full-world overview** while the white-clay + wireframe scene rapidly builds up in 4 waves (`01_Site` → Backdrop → `03_Hero` → `04_Props`).
-  2. **Act 2 (`3.0–3.8 s`)**: **Snappy 0.8s rapid color & weather ignition** sweeping cleanly across the entire scene.
-  3. **Act 3 (`3.8–11.0 s`)**: **3 crisp editorial close-up cuts** — monumental facade/signage push-in (`34–40mm`), tight signature detail glide (`46–50mm` tele), and human eye-level plaza/reflection reveal (`26–30mm`), customizable via `custom_shots`.
-  4. **Act 4 (`11.0–15.0 s`)**: **Grand high-altitude drone pull-back & rise finale** revealing the full colored world.
-- **Run & Verify:** Execute `blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_video.mp4` (supports `--ratio 9:16`, `--draft`, `--res 1920x1080`), inspect all 4 act keyframes in `out/promo_keyframes/`, and deliver `out/promo_video.mp4` + editable `out/promo_animated.blend`.
+- **Camera Style & Duration Decision (Based on Viral Benchmarks in `10_promo_video_mode.md`):**
+  - **`director_cut` (`short_15s` default):** Best for HSR stations, malls, landmarks & Douyin/Xiaohongshu high retention — High Drone Clay (`0–3.0s`) → Rapid 0.8s Color Ignite → 3 Crisp Editorial Close-Up Cuts (`34–40mm` facade, `46–50mm` tele detail, `26–30mm` eye-level reflection) → Grand Drone Pull-Back Finale.
+  - **`one_take` (`showcase_20s`):** Best for continuous spatial axes (campuses, lakefront boardwalks/bridges) — anti-motion-sickness smooth spline drone dive & low flyby with zero jarring turns.
+  - **`hybrid` (`showcase_20s` / `tour_30s`):** Best for Bilibili/YouTube horizontal features — high drone clay → seamless dive on color ignite → 2 tight telephoto detail cuts → grand drone finale.
+- **Run & Verify:** Execute `blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_video.mp4 --style director_cut --preset short_15s` (supports `--style one_take|hybrid`, `--preset showcase_20s|tour_30s`, `--ratio 9:16`, `--draft`, `--res 1920x1080`), inspect all 4 act keyframes in `out/promo_keyframes/`, and deliver `out/promo_video.mp4` + editable `out/promo_animated.blend`.
 
 ---
 
