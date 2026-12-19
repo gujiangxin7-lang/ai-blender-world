@@ -1,67 +1,78 @@
-# Module 8 (Optional) — Director's Cut Promo Video Mode (`promo_video.py`)
+# Module 8 (Optional) — Director's Cut & One-Take Promo Video Mode (`promo_video.py`)
 
-Triggered whenever the user finishes modeling and says: **"做一下这个宣传视频" / "生成宣传片" / "帮我拍一条展示视频"**.
+Triggered whenever the user finishes modeling and says: **"做一下这个宣传视频" / "拍一条展示视频" / "生成发抖音/B站的宣传片"**.
 
 > **Director's Aesthetic Autonomy Rule (独立导演审美原则):**
-> NEVER blindly copy a cramped single-angle reference clip. Treat yourself as an **Architectural Film Director**: establish the **grand global picture first** (high-altitude drone scale so viewers immediately grasp the entire world), ignite full color & weather lighting crisply, then **cut decisively between hero close-ups and grand establishing panoramas** tailored to what makes THIS specific place iconic!
+> NEVER copy a cramped single-angle reference clip. Act as an **Architectural Film Director**: establish the **grand global picture first** (high-altitude drone scale so viewers immediately see the entire world), ignite full color & weather lighting crisply, then choose the right camera language (**Multi-Shot Cuts vs. One-Take Drone Dive vs. Hybrid**) and duration (**15s / 20s / 30s**) tailored specifically to what makes THIS place iconic!
 
 ---
 
-## 1. The 4-Act Drone-First Director's Cut Rhythm (Golden Default `15s` @ 30fps; Presets `15s / 20s / 30s`)
+## 1. Full-Web Viral Benchmark Findings (Frame-by-Frame Deconstruction)
+
+Distilled from empirical frame-by-frame breakdown of top 2026 Douyin & Bilibili 3D Blender architectural films (**杭州钱江新城 12.7km²**, **大连理工《凌工路二号》**, **哈工大 1.55km 漫游**, **浙大紫金港 1.3万赞**, **萧山中学**, **哈尔滨高铁站**) plus international ArchViz showreel standards:
+
+| Viral Archetype Analyzed | Observed Camera Style | Observed Duration | Key Takeaway Distilled into Module 8 |
+| :--- | :--- | :--- | :--- |
+| **Standalone Station / Landmark** (e.g., 哈尔滨高铁站 4510赞) | Fixed clay growth → single trackside reveal | `13.4 s` | **Hook wins, framing loses:** 3-second clay→color hook drives huge retention, *but* lacking a high-altitude overview makes the world feel cramped. **Always open high like a drone first!** |
+| **Mega City / Multi-Landmark** (e.g., 杭州钱江新城 6 大地标) | **Editorial Cuts** (Macro panorama ↔ structural close-up ↔ riverfront finale) | `46 s` | Large footprints & standalone monuments **must use rhythmic cuts** alternating macro scale and tight architectural close-ups (`2.2–4s` per cut). |
+| **Emotional Campus / Scenic Film** (e.g., 大连理工《凌工路二号》 / 浙大紫金港) | **Multi-Shot Montage + Weather Shifts** (Sunrise drone → gate close-up → courtyard/bench macro → night finale) | `20–60 s` (Douyin) / `60–160 s` (Bilibili) | Combining **Grand Drone Overview + Hero Signage Close-Up + Human-Scale Micro Detail** creates cinematic realism. |
+| **Linear Axis / Boulevard / Lakefront** (e.g., 哈工大 1.55km 漫游 / 萧山中学穿门) | **One-Take Continuous Flight** (steady-speed axis glide / drone dive through gate) | `15–25 s` (short) / `132 s` (full tour) | **One-Take works ONLY on clear continuous spatial axes** (ceremonial avenue, boardwalk, bridge) with **uniform speed and zero sharp whip-turns** to prevent 3D motion sickness! |
+
+---
+
+## 2. Decision Matrix: One-Take (`one_take`) vs. Editorial Cuts (`director_cut`) vs. Hybrid (`hybrid`)
+
+Select the camera style automatically based on the user's subject (or honor their explicit request):
+
+| Scene Type & Platform | Recommended `--style` | Recommended `--preset` | Why It Wins |
+| :--- | :--- | :--- | :--- |
+| **HSR Station / Commercial Mall / Standalone Landmark** (e.g., 长治东站、秦皇岛茂业天地) on **Douyin / Xiaohongshu** | **`director_cut`** *(Default)* | **`short_15s`** (`15s`) | Highest short-video completion rate (`12–18s` sweet spot). Zero dead travel time: High Drone Clay (`3s`) → Rapid Color (`0.8s`) → 3 Punchy Close-Up Cuts (`7.2s`) → Grand Drone Finale (`4s`). |
+| **Scenic Lake Park / Campus Main Axis / Waterfront** (e.g., 太原晋阳湖、大学主轴林荫道) | **`one_take`** or **`hybrid`** | **`showcase_20s`** (`20s`) | Smooth continuous anti-nausea drone flight shows off spatial flow (high overview → swooping dive across water/plaza/bridge → continuous rise finale). |
+| **Large Campus / Multi-Landmark City District / Bilibili Horizontal Feature** | **`hybrid`** or **`director_cut`** | **`tour_30s`** (`30s`) | Bilibili viewers reward depth and breathing room: drone dive hook + 3–5 tailored landmark close-ups + majestic skyline pull-back. |
+
+---
+
+## 3. The 4-Act Rhythm Breakdown (`short_15s` Default @ 30fps)
 
 ```text
   0.0s ────────── 3.0s ──── 3.8s ─────────────── 11.0s ─────────────── 15.0s
   │ ACT 1: 高空全局 │ ACT 2: │     ACT 3: 3 组电影级快切特写    │ ACT 4: 宏大全局收尾 │
-  │ 无人机拉高俯瞰   │ 0.8s   │ Cut A: 英雄立面低角度推镜       │ 高空无人机大气拉升  │
-  │ 白模+线框快速生长│ 瞬间上色│ Cut B: 标志细节 50mm 长焦特写   │ 全貌海报级定格结尾  │
-  │                │        │ Cut C: 人眼步行/水面倒影仰视     │                    │
+  │ 无人机拉高俯瞰   │ 0.8s   │ Cut A: 英雄立面低角度推镜 (38mm)│ 高空无人机大气拉升  │
+  │ 白模+线框快速生长│ 瞬间上色│ Cut B: 标志细节长焦特写 (50mm) │ 全貌海报级定格结尾  │
+  │                │        │ Cut C: 人眼水景/广场仰视 (28mm) │                    │
 ```
 
-### Duration Selection Guide (`--preset`)
-- **`short_15s`（默认 15 秒 · 最推荐）**：抖音 / 小红书黄金完播率档位，前 3 秒高空全局白模建构拉满留存，紧接 0.8 秒瞬间扫光上色 + 3 组利落快切特写 + 4 秒高空全景收尾，节奏最紧、最抓人。
-- **`showcase_20s`（20 秒 · 多地标展示）**：适合大型商业综合体、湖泊湿地公园或多重点建筑，每个特写多留呼吸感或增加中景过渡。
-- **`tour_30s`（30 秒 · B 站深度巡礼）**：适合整座大学校园或完整城市片区横屏宣传片，充裕展示多建筑打卡点与宏大空间格局。
-
-| Act | Timing | Director's Camera Grammar | Visual Purpose |
-| :--- | :--- | :--- | :--- |
-| **Act 1 — High-Altitude Drone Overview (`高空全局白模建构`)** | `0.0s – 2.6s` | High-altitude drone establishing glide (`24mm` wide, high Z) framing the **entire site, plaza/lake, roads, skyline & mountains** | Viewers immediately understand global layout & scale while 4 staggered construction waves rapidly grow the white-clay + wireframe model from ground up! |
-| **Act 2 — Rapid Color & Light Ignition (`利落快速上色`)** | `2.6s – 3.4s` | Drone holds grand overview as a snappy **0.8s luminous diagonal sweep** ignites across the entire scene | Instant, high-impact reveal from architectural clay into full PBR materials, weather sky (`snow_sunset` / `rainy_night` / `golden_hour`), and glowing signage! |
-| **Act 3 — Crisp Editorial Close-Up Cuts (`电影级快切特写`)** | `3.4s – 7.2s` | **Hard editorial cuts** (zero dizzy whip-pans!):<br>• **Cut A (`34–40mm`)**: Low-angle monumental push-in toward the hero facade, signage & plaza/water reflection.<br>• **Cut B (`46–50mm` tele)**: Tight cinematic tracking close-up across the subject's signature detail (CR400 bullet train / lakeside arch bridge & pavilion / mall LED billboard & towers / campus gate). | Shows off architectural craft, texture richness, and human-scale atmosphere with cinema trailer pacing! |
-| **Act 4 — Grand Drone Pull-Back Finale (`宏大全局拉升收尾`)** | `7.2s – 10.0s` | Crisp cut back to a **sweeping high-altitude drone pull-back & rise (`28mm → 24mm`)** | Leaves the viewer with an unforgettable full-world establishing poster frame! |
+- **Focal Length Craft (Never Warp Proportions!):**
+  - High-altitude drone establishing shots: **`24–27 mm`** (grand scale without fisheye distortion)
+  - Monumental facade & signage close-ups: **`34–40 mm`** (clean vertical architectural lines)
+  - Signature detail compression shots (trains, pavilions, bridges, LED screens): **`46–52 mm`** (true cinema telephoto compression)
+  - Human eye-level plaza/reflection shots: **`26–30 mm`** at `Z = 2.6–3.8 m`
 
 ---
 
-## 2. Customizing Your Own Director Shots (`custom_shots`)
-
-`scripts/promo_video.py` automatically computes smart 4-Act drone + close-up shots from any scene's bounding box, **AND** lets Agents inject bespoke `custom_shots` tailored to the exact landmark:
-- **Commercial Mall (e.g., 秦皇岛茂业天地)**: Tilt Cut B sharply upward past the glowing outdoor LED screen toward the rising glass office towers in `rainy_night`.
-- **Scenic Lake Park (e.g., 太原晋阳湖)**: Skim Cut B low across the water surface toward the illuminated arch bridge & octagonal lakeside pavilion in `golden_hour`.
-- **HSR Station (e.g., 长治东站)**: Glide Cut B right alongside the snow-dusted platform canopy & aerodynamic CR400 Fuxing nose in `snow_sunset`.
-
----
-
-## 3. One-Line Run Commands
+## 4. One-Line Run Commands
 
 ```powershell
-# 默认 15 秒黄金节奏横屏宣传片（--preset short_15s | showcase_20s | tour_30s）
-blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_video.mp4 --preset short_15s
+# 1. 默认推荐：15秒电影快切版（抖音/小红书黄金完播档，16:9 横屏）
+blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_15s.mp4 --style director_cut --preset short_15s
 
-# 9:16 竖屏爆款版（抖音 / 小红书 / 视频号，15秒黄金完播率）
-blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_vertical.mp4 --ratio 9:16 --preset short_15s
+# 2. 抖音/小红书 9:16 竖屏爆款版（混合一镜俯冲 + 特写快切）
+blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_vertical.mp4 --ratio 9:16 --style hybrid --preset short_15s
 
-# 极速预览小样（快速核验高空全局与快切节奏）
+# 3. 高空俯冲一镜到底版（适合湖泊公园/校园主轴，20秒沉浸穿行）
+blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_onetake.mp4 --style one_take --preset showcase_20s
+
+# 4. B站 30秒 1080p 深度巡礼大片
+blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_bilibili_30s.mp4 --style hybrid --preset tour_30s --res 1920x1080
+
+# 5. 极速预览小样（快速核验高空全局、上色扫光与镜头节奏）
 blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_draft.mp4 --draft
-
-# 1080p 高清成片
-blender --background out/world.blend --python scripts/promo_video.py -- --out out/promo_1080p.mp4 --res 1920x1080
 ```
 
 ---
 
-## 4. Visual QA Keyframes Before Delivery
+## 5. Customizing Director Shots (`custom_shots`) & Post-Production Audio Tip
 
-Inspect all 4 auto-exported act keyframes in `out/promo_keyframes/`:
-1. `act1_drone_clay.png` — confirms high-altitude full-world overview & crisp white-clay wireframe build-up;
-2. `act2_rapid_color_wipe.png` — confirms punchy luminous clay-to-color transition;
-3. `act3_closeup_hero.png` — confirms dramatic, unobstructed architectural close-up framing;
-4. `act4_drone_finale.png` — confirms grand, balanced full-world closing panorama.
+- Agents can pass bespoke `custom_shots` into `promo_video.generate_promo_video(...)` to highlight unique local features (e.g., tilting up a mall's LED screen to twin glass towers, skimming over a lake toward a Chinese pavilion, or tracking a CR400 train pulling into a snow-covered station).
+- **Audio Synergy Tip:** Pair the exported MP4 with a rising bass swell during `0–3s` (clay growth), a crisp whoosh + beat drop right at `3.0s` (color ignition!), and rhythmic percussion hits aligned to each cut in Act 3.
+- Always inspect all 4 auto-exported act keyframes in `out/promo_keyframes/` (`act1_drone_clay.png`, `act2_rapid_color_wipe.png`, `act3_closeup_hero.png`, `act4_drone_finale.png`) before delivering `out/promo_video.mp4` and `out/promo_animated.blend`.
