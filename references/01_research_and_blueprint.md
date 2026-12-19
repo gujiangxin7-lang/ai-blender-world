@@ -1,69 +1,67 @@
-# Module 1 — Real-World Research, Spatial Alignment & Metric Blueprint
+# Module 1 — Full-Platform Real-World Research, Spatial Alignment & Metric Blueprint
 
-Before creating a single mesh in Blender, lock **facts, coordinates, and real-world metric dimensions** into `blueprint.json`. This single discipline eliminates 80% of spatial drift and hallucination across all model tiers.
+Before creating a single mesh in Blender, lock **multi-platform real-world evidence, coordinates, and metric dimensions** into `blueprint.json`. Broader reference coverage directly produces more accurate, recognizable 3D worlds regardless of LLM tier.
 
 ---
 
-## 1. Information Gathering Checklist
+## 1. Mandatory Full-Platform Multi-Source Search Protocol
 
-When the user names a real-world place (e.g., an HSR station, university campus, or city landmark):
+Whenever the user names a real-world place (e.g., 秦皇岛茂业天地, 长治东站, 太原晋阳湖, any university campus, or any global landmark), **automatically search EVERY reachable platform** before drafting `blueprint.json`:
+
+| Source Group | Target Platforms | What Visual & Engineering Facts to Extract |
+| :--- | :--- | :--- |
+| **1. Short Video & Aerial Footage** | **抖音 (Douyin)**, **B站 (Bilibili)**, YouTube | Drone aerial establishing angles, 360° roof silhouette, surrounding mountains/skyline, night lighting & dynamic atmosphere, moving traffic/trains/water |
+| **2. Ground-Level Photo Details** | **小红书 (Xiaohongshu)**, Instagram, 720云全景 | Street-level facade texture & color palette, entrance canopy shape, plaza tile patterns, outdoor LED screen placement, exact Chinese/English signage wording & glow color, benches/lamps/trees |
+| **3. Architecture & Engineering Specs** | **百度 / 百度百科 (Baidu)**, **Google**, Wikipedia, ArchDaily / Design Institute press releases | Official footprint & floor area (`m²`), height (`m`), floor count, HSR platform/track count (`N台M线`), architectural design theme (e.g., folded mountain ridge, curved canopy), completion year & layout axis |
+| **4. 2D Geographic & Footprint Truth** | **OpenStreetMap (`fetch_osm.py`)**, Satellite Maps (高德/百度/Google Earth) | Exact 1:1 metric footprint coordinates `(X, Y)`, building orientation (`North/+Y`), road network widths, lake/river shoreline curves, surrounding urban fabric |
+
+### Cross-Platform Research Execution Rules
+1. **Use every search/browser tool available in your host:**
+   - If you have web search + browser tools (Codex, Claude Code, Antigravity, DeepSeek/Doubao with Web Search): run targeted queries across **抖音、小红书、B站、百度、谷歌** (e.g., `"{地点} 航拍 实景 抖音 小红书 B站"`, `"{地点} 建筑设计 外观 尺寸 高度 屋顶 百度"`, `"{地点} architecture height layout Google Wikipedia"`).
+   - Prioritize real photography, drone aerials, and official engineering numbers over rumors.
+2. **Synthesize a Cross-Platform Evidence Matrix** before writing `blueprint.json`:
+   - Summarize verified facts with source tags: `[Verified: Baidu/Google/Douyin/Xiaohongshu/Bilibili/OSM]` vs. `[Inferred]` for any dimension not publicly published.
+   - Never hallucinate fake official statistics — if a number is estimated from photos or engineering standards (`references/02`–`04`, `09`), mark it in `"inferred_fields": [...]`.
+
+---
+
+## 2. Information Gathering Checklist
 
 1. **Identity & Cultural Motif**
-   - Architectural theme (e.g., mountain ridge triangular folds, vaulted steel wing, classical Chinese eaves, modernist glass atrium).
-   - Signature signage text (exact Chinese/English characters on the roof/facade/gate, e.g., `"长治东站"` or `"XX大学"`).
+   - Architectural theme (folded triangular mountain ridge, stepped mall podium + glass towers, lakeside pavilion + arch bridge, classical university gate).
+   - Exact signature signage text (e.g., `"茂业天地"`, `"长治东站"`, `"晋阳湖"`).
 2. **Macro Dimensions (Meters)**
    - Footprint width `X` (East-West) and depth `Y` (North-South).
-   - Hero building height `Z`, eave height, floor count, typical floor height (`3.6–4.5 m` for academic/office, `6–18 m` for station concourse).
-   - For stations: platform count, track count (`N台M线`), platform width (`9–12 m`), platform spacing (`20–24 m`), platform length (`450 m` full or `220–300 m` cropped scenic showcase).
-   - For campuses: core plaza dimensions, main axis length, number of key landmark buildings vs. modular background blocks.
+   - Hero height `Z`, floor count, floor height, platform/track counts, lake radii, plaza size.
 3. **Orientation & Surrounding Geography**
-   - Which direction does the hero facade face? Default convention in `ai-blender-world`:
+   - Default convention in `ai-blender-world`:
      - **Hero facade faces `-Y` (South)** so cameras placed at `(0, -dist, z)` look straight at the front elevation.
-     - **`+X` = East (right)**, **`+Y` = North (back/tracks/campus interior)**, **`+Z` = Up**, **`Z = 0.0 m`** = main front plaza level.
-   - What sits behind/around the site? Mountains (e.g., Taihang ridge), river/lake, or dense urban blocks? Record this in `backdrop` so the horizon is never empty.
-4. **Weather, Time & Mood**
-   - Map the user's description to one primary preset in `weather_kit.py`:
-     `clear_day` | `golden_hour` | `pink_dusk` | `light_rain_dusk` | `rainy_night` | `snow_sunset` | `heavy_snow` | `morning_mist`.
-   - Note secondary user cues (e.g., wet puddle reflections, snow depth, warm glowing waiting hall, moving or parked trains, multi-weather timeline frames).
-
-> **Missing Data Rule:** If exact official dimensions cannot be found (or you are in an offline chat), derive realistic values from engineering standards in `references/02`–`04`, and tag those keys in `blueprint.json` under `"inferred_fields": [...]`. Never invent absurd numbers (like a 2m-tall railway station or 50m-wide single lane road).
+     - **`+X` = East**, **`+Y` = North**, **`+Z` = Up**, **`Z = 0.0 m`** = main plaza/shoreline level.
+   - Surrounding horizon: mountains, lake/coastline, or urban skyline (`backdrop_type`: `"mountains"` | `"urban"` | `"both"`).
+4. **Weather, Time & Delivery Options**
+   - Primary weather preset: `clear_day` | `golden_hour` | `pink_dusk` | `light_rain_dusk` | `rainy_night` | `snow_sunset` | `heavy_snow` | `morning_mist`.
+   - Ask/detect if user also wants:
+     - **Module 7**: Three.js `.glb` interactive walkable web scene;
+     - **Module 8**: One-click **Promo Video Showreel (`promo_video.mp4`)** (wide aerial clay build-up → dolly push-in & color reveal → cinematic showcase tour).
 
 ---
 
-## 2. Optional 2D Coordinate Locking via OpenStreetMap (`fetch_osm.py`)
+## 3. Optional 2D Coordinate Locking via OpenStreetMap (`fetch_osm.py`)
 
-For multi-building campuses or urban districts:
+For multi-building campuses, commercial districts, lake parks, or real neighborhoods anywhere on Earth:
 
 ```bash
-python scripts/fetch_osm.py --lat 36.220 --lon 113.180 --radius 500 --out ./site_data
+python scripts/fetch_osm.py --lat <LAT> --lon <LON> --radius 500 --out ./site_data
 ```
 
-This pulls free OpenStreetMap building polygons & road polylines, converts them into local metric `(X, Y)` coordinates centered at `(0, 0)`, saves `site_data/osm_local.json`, and generates `site_data/site_check_v1.png` (a color-coded 2D verification map).
-
-**2D Sanity Gate before 3D:**
-- Verify major road axes and main building groupings aren't accidentally merged or split.
-- Verify the main plaza sits near `(0, 0)`.
-
----
-
-## 3. Metric Blueprint Rules (`blueprint.json`)
-
-Every `blueprint.json` must follow `templates/blueprint.schema.json` and define:
-
-- `project_name`, `archetype` (`hsr_station` | `campus` | `landmark_plaza` | `custom_site`)
-- `origin_note`: exact human-readable definition of `(0, 0, 0)`
-- `site`: `{ width_m, depth_m, plaza_width_m, plaza_depth_m, road_width_m, backdrop_type, backdrop_height_m }`
-- `hero_structures`: explicit list of main buildings with `id`, `name`, `center [x,y,z]`, `size [w,d,h]`, `roof_style`, `facade_style`, `signage_text`, `tier ("hero" | "mid" | "far")`
-- `special_systems`: e.g., `tracks` (for HSR stations) or `athletic_field` / `lake` / `gate` (for campuses)
-- `weather`: `{ primary_preset, multi_weather_timeline (bool), snow_amount, wetness, fog_density }`
-- `cameras`: at least 4 named camera specs (`Cam_01_AerialHero`, `Cam_02_FrontAxis`, `Cam_03_EyeLevel`, `Cam_04_DetailClose`)
-- `export_web`: `{ enabled (bool), max_triangles }`
+Generates `site_data/osm_local.json` (projected metric coordinates centered at `(0, 0)`) and `site_data/site_check_v1.svg` (2D verification map). You can directly import the real roads, waters, and surrounding buildings into Blender via `arch_kit.build_from_osm_json(...)`!
 
 ---
 
 ## 4. Module 1 Exit Gate
 
 Do NOT advance to Module 2 until:
-1. All hero buildings have numeric `[x, y, z]` and `[w, d, h]` in meters.
-2. Zero overlapping footprints between buildings and roads/tracks (check `(x ± w/2, y ± d/2)` math!).
-3. Weather preset and horizon backdrop are explicitly chosen.
+1. Multi-platform evidence (Douyin / Xiaohongshu / Bilibili / Baidu / Google / OSM as reachable) is summarized.
+2. Every hero structure has numeric `[x, y, z]` and `[w, d, h]` in meters in `blueprint.json`.
+3. Zero overlapping footprints between buildings and roads/tracks/lakes.
+4. Weather preset and horizon backdrop are explicitly chosen.
