@@ -74,3 +74,18 @@ Match the station's architectural style to the right parametric builder:
 3. **Canopy Pillars:** Columns sit along the **platform centerline**, never in the middle of the tracks!
 4. **Signage Readability:** Station name letters face `-Y`, sit proud of the fascia by `0.35 m`, and use emissive red (`#D92020`) or warm white (`#FFF2D6`) material so they pop against dusk/snow skies.
 5. **Interior Warmth Layer:** Place an interior waiting-hall floor slab + warm emissive ceiling light strips behind the curtain wall; without an interior, glass looks dead and black.
+
+---
+
+## 5. Mandatory Station District Ecosystem (Never Build Only the Station Hall!)
+
+Real high-speed rail stations (e.g., **长治东站 / Changzhi East Station**) are **multi-level transport hubs**, not isolated boxes. Even if the user only says *"建一个长治东站"*, ALWAYS build the complete surrounding transport & plaza ecosystem using `scripts/arch_kit.py`:
+
+1. **Elevated 2F Drop-Off Viaduct & Approach Ramps (`arch_kit.build_elevated_viaduct`)**:
+   - Continuous U-shaped or curved viaduct ramping smoothly from the East municipal avenue (`Z=0`) up to the station front 2F departure deck (`Y ≈ -18 m`, `Z = 6.5–8.0 m`), then ramping back down to the West municipal avenue (`Z=0`), complete with concrete piers grounded to `Z=0`, box girder, safety guardrails, lane lines, and instanced vehicles.
+2. **Connecting Municipal Road Network (`arch_kit.build_urban_road_corridor`)**:
+   - Build the left/right feeder avenues (e.g., 安泽街 / 潞泽街) and the main front arterial/ring road (e.g., 东外环) with raised sidewalks, medians, zebra crosswalks, streetlamps, and instanced traffic (`build_traffic_vehicles`) so the viaduct actually connects to real roads!
+3. **Landscaped Station Front Square & Garden (`arch_kit.build_city_plaza_park`)**:
+   - Circular central fountain plaza, axial stone pedestrian paths, lawn quadrants, bus/taxi drop-off zones, pedestrian lamps, and instanced park trees.
+4. **Surrounding Urban Fabric & Horizon Backdrop**:
+   - Add surrounding low-to-mid-rise district blocks (`build_from_osm_json` or `build_urban_skyline_ring`) + distant mountain silhouette (`build_horizon_mountains`) so high-altitude aerials and 360° orbits look completely grounded and cohesive.

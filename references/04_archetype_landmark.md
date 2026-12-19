@@ -40,3 +40,20 @@ Human brains read monumentality ONLY by comparing the landmark against known hum
 - Trees (`6–11 m` height) & low planters (`0.55 m` seat height)
 - Entrance glass doors (`2.4 m` height) & entrance canopies (`4.5 m` clearance)
 - Parked/moving cars (`4.5 m × 1.85 m × 1.5 m`) along the approach boulevard
+
+---
+
+## 4. Mandatory Waterfront / Landmark District Ecosystem (Example: 广州塔 Canton Tower)
+
+**NEVER build a lonely tower or monument on a blank square!** Whenever the user asks for an iconic urban/riverfront landmark (e.g., **广州塔 Canton Tower**, **上海东方明珠**, **天津之眼**, **武汉黄鹤楼**), you MUST automatically build its defining surrounding ecosystem using `scripts/arch_kit.py`:
+
+1. **Hero Landmark Tower / Monument (`arch_kit.build_landmark_tower`)**:
+   - Iconic hyperboloid steel-diagrid exoskeleton + stepped entry plinth + glazed core + glowing observation decks + rooftop spire.
+2. **Adjacent River Corridor & Embankments (`arch_kit.build_river_corridor`)**:
+   - E.g. **珠江 (Pearl River)** flowing directly north of Canton Tower (`width = 160–220 m`), complete with reflective river water, stepped stone seawalls on BOTH banks, riverside pedestrian promenades, waterfront green park strips, and riverside lamps/trees.
+3. **Affiliated Landmark Park & Plaza (`arch_kit.build_city_plaza_park`)**:
+   - E.g. **广州塔广场 / 广州塔公园 / 海心沙轴线公园** right at the foot of the tower — landscaped lawn quadrants, radial stone paths, central circular fountain pool & sculpture, pedestrian lamps, and park trees.
+4. **Cross-River Landmark Bridge (`arch_kit.build_cable_stayed_bridge`)**:
+   - E.g. **猎德大桥 / 广州大桥** spanning across the river with A-frame pylons, arched deck, and fan stay cables — creates dramatic depth in wide aerials and skyline panoramas!
+5. **Riverside Avenues, Traffic & Opposite-Bank CBD Skyline**:
+   - Connect riverside avenues (`build_urban_road_corridor` with instanced `build_traffic_vehicles`) and populate the opposite bank with high-rise glass towers (`build_glass_tower` / `build_urban_skyline_ring`, e.g., 珠江新城 CBD skyline) so every 360° orbit and aerial pullback looks like a living metropolis!

@@ -33,11 +33,16 @@ Whenever the user names a real-world place (e.g., 秦皇岛茂业天地, 长治�
 2. **Macro Dimensions (Meters)**
    - Footprint width `X` (East-West) and depth `Y` (North-South).
    - Hero height `Z`, floor count, floor height, platform/track counts, lake radii, plaza size.
-3. **Orientation & Surrounding Geography**
+3. **Orientation, Surrounding Geography & Mandatory Supporting Infrastructure (No Isolated Landmarks!)**
    - Default convention in `ai-blender-world`:
      - **Hero facade faces `-Y` (South)** so cameras placed at `(0, -dist, z)` look straight at the front elevation.
      - **`+X` = East**, **`+Y` = North**, **`+Z` = Up**, **`Z = 0.0 m`** = main plaza/shoreline level.
-   - Surrounding horizon: mountains, lake/coastline, or urban skyline (`backdrop_type`: `"mountains"` | `"urban"` | `"both"`).
+   - **Search-Driven Surrounding Discovery ("搜出来旁边有什么，就自动建什么"):**
+     Never try to guess from a rigid template, and never build a naked isolated building! Always combine **two discovery passes** and record all real findings in `blueprint.json -> discovered_surroundings`:
+     1. **Automated Code Scan (`scripts/discover_context.py`)**: Run `python scripts/discover_context.py --place "<地点名>" --radius 600 --out ./site_data` to automatically pull real nearby **waterways (rivers/lakes), parks/plazas, bridges/viaducts, municipal roads, railways, and adjacent landmarks** with compass directions, distances, and 1:1 local coordinates (`osm_local.json` + `context_discovery.md`).
+     2. **Web & Aerial Enrichment**: Search `"{地点} 周边 配套 航拍 俯拍 旁边有什么"` across Douyin, Xiaohongshu, Bilibili, Baidu, and Google to catch iconic surrounding elements OSM may miss (e.g., 2F drop-off viaducts at **长治东站**, **珠江 + 广州塔公园 + 跨江桥梁** around **广州塔**, coastal piers, historic streets, or surrounding mountains).
+     - Whatever is discovered around THIS location goes into `discovered_surroundings` and MUST be modeled (enforced by `qa_audit.py` **QA-10**)!
+   - Surrounding horizon: mountains, lake/river/coastline, or urban skyline (`backdrop_type`: `"mountains"` | `"urban"` | `"both"`).
 4. **Weather, Time & Delivery Options**
    - Primary weather preset: `clear_day` | `golden_hour` | `pink_dusk` | `light_rain_dusk` | `rainy_night` | `snow_sunset` | `heavy_snow` | `morning_mist`.
    - Ask/detect if user also wants:
@@ -63,5 +68,6 @@ Generates `site_data/osm_local.json` (projected metric coordinates centered at `
 Do NOT advance to Module 2 until:
 1. Multi-platform evidence (Douyin / Xiaohongshu / Bilibili / Baidu / Google / OSM as reachable) is summarized.
 2. Every hero structure has numeric `[x, y, z]` and `[w, d, h]` in meters in `blueprint.json`.
-3. Zero overlapping footprints between buildings and roads/tracks/lakes.
-4. Weather preset and horizon backdrop are explicitly chosen.
+3. `discovered_surroundings` explicitly lists all major real surrounding features found by `discover_context.py` + multi-platform web search (waterways, parks/plazas, bridges/viaducts, roads, railways, adjacent landmarks) — **"搜出来旁边有什么，就建什么"**, zero naked landmarks.
+4. Zero overlapping footprints between buildings and roads/tracks/lakes/rivers.
+5. Weather preset and horizon backdrop are explicitly chosen.
