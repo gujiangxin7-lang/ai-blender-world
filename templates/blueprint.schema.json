@@ -107,6 +107,17 @@
         "enabled": { "type": "boolean" },
         "max_triangles": { "type": "integer", "minimum": 50000 }
       }
+    },
+    "promo_video": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "duration_sec": { "type": "number", "minimum": 4, "maximum": 30 },
+        "fps": { "type": "integer", "enum": [16, 24, 30] },
+        "ratio": { "type": "string", "enum": ["16:9", "9:16"] },
+        "wipe_style": { "type": "string", "enum": ["diagonal", "left_right", "radial"] },
+        "draft": { "type": "boolean" }
+      }
     }
   }
 }
